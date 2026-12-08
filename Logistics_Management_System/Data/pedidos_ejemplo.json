@@ -1,0 +1,272 @@
+[
+  {
+    "customer": "Ana Torres",
+    "address": "Av. Juárez 100",
+    "destinationNode": 3,
+    "trackingNumber": "GU-2001",
+    "description": "Documentos",
+    "weightKg": 1.2,
+    "priority": "Express"
+  },
+  {
+    "customer": "Luis Mora",
+    "address": "Calle Hidalgo 107",
+    "destinationNode": 4,
+    "trackingNumber": "GU-2002",
+    "description": "Ropa",
+    "weightKg": 3.5,
+    "priority": "Standard"
+  },
+  {
+    "customer": "Carla Ríos",
+    "address": "Blvd. Las Torres 114",
+    "destinationNode": 6,
+    "trackingNumber": "GU-2003",
+    "description": "Libros",
+    "weightKg": 0.8,
+    "priority": "Standard"
+  },
+  {
+    "customer": "Jorge Salinas",
+    "address": "Calle Morelos 121",
+    "destinationNode": 7,
+    "trackingNumber": "GU-2004",
+    "description": "Refacciones",
+    "weightKg": 12,
+    "priority": "Express"
+  },
+  {
+    "customer": "María Fernández",
+    "address": "Av. Reforma 128",
+    "destinationNode": 8,
+    "trackingNumber": "GU-2005",
+    "description": "Electrónicos",
+    "weightKg": 25,
+    "priority": "Standard"
+  },
+  {
+    "customer": "Pedro Ibarra",
+    "address": "Calle 5 de Mayo 135",
+    "destinationNode": 9,
+    "trackingNumber": "GU-2006",
+    "description": "Juguetes",
+    "weightKg": 6.4,
+    "priority": "Standard"
+  },
+  {
+    "customer": "Sofía Navarro",
+    "address": "Av. Universidad 142",
+    "destinationNode": 3,
+    "trackingNumber": "GU-2007",
+    "description": "Herramientas",
+    "weightKg": 2.1,
+    "priority": "Express"
+  },
+  {
+    "customer": "Diego Lozano",
+    "address": "Calle Allende 149",
+    "destinationNode": 4,
+    "trackingNumber": "GU-2008",
+    "description": "Medicamentos",
+    "weightKg": 48,
+    "priority": "Standard"
+  },
+  {
+    "customer": "Elena Vargas",
+    "address": "Av. Juárez 156",
+    "destinationNode": 6,
+    "trackingNumber": "GU-2009",
+    "description": "Calzado",
+    "weightKg": 9.5,
+    "priority": "Standard"
+  },
+  {
+    "customer": "Raúl Cisneros",
+    "address": "Calle Hidalgo 163",
+    "destinationNode": 7,
+    "trackingNumber": "GU-2010",
+    "description": "Equipo de oficina",
+    "weightKg": 0.4,
+    "priority": "Express"
+  },
+  {
+    "customer": "Paola Duarte",
+    "address": "Blvd. Las Torres 170",
+    "destinationNode": 8,
+    "trackingNumber": "GU-2011",
+    "description": "Documentos",
+    "weightKg": 15,
+    "priority": "Standard"
+  },
+  {
+    "customer": "Iván Quintero",
+    "address": "Calle Morelos 177",
+    "destinationNode": 9,
+    "trackingNumber": "GU-2012",
+    "description": "Ropa",
+    "weightKg": 72,
+    "priority": "Standard"
+  },
+  {
+    "customer": "Lucía Herrera",
+    "address": "Av. Reforma 184",
+    "destinationNode": 3,
+    "trackingNumber": "GU-2013",
+    "description": "Libros",
+    "weightKg": 3.3,
+    "priority": "Express"
+  },
+  {
+    "customer": "Mateo Ortiz",
+    "address": "Calle 5 de Mayo 191",
+    "destinationNode": 4,
+    "trackingNumber": "GU-2014",
+    "description": "Refacciones",
+    "weightKg": 5.8,
+    "priority": "Standard"
+  },
+  {
+    "customer": "Valeria Pineda",
+    "address": "Av. Universidad 198",
+    "destinationNode": 6,
+    "trackingNumber": "GU-2015",
+    "description": "Electrónicos",
+    "weightKg": 120,
+    "priority": "Standard"
+  },
+  {
+    "customer": "Hugo Cabrera",
+    "address": "Calle Allende 205",
+    "destinationNode": 7,
+    "trackingNumber": "GU-2016",
+    "description": "Juguetes",
+    "weightKg": 18,
+    "priority": "Express"
+  },
+  {
+    "customer": "Renata Solís",
+    "address": "Av. Juárez 212",
+    "destinationNode": 8,
+    "trackingNumber": "GU-2017",
+    "description": "Herramientas",
+    "weightKg": 2.7,
+    "priority": "Standard"
+  },
+  {
+    "customer": "Andrés Montes",
+    "address": "Calle Hidalgo 219",
+    "destinationNode": 9,
+    "trackingNumber": "GU-2018",
+    "description": "Medicamentos",
+    "weightKg": 34,
+    "priority": "Standard"
+  },
+  {
+    "customer": "Camila Rojas",
+    "address": "Blvd. Las Torres 226",
+    "destinationNode": 3,
+    "trackingNumber": "GU-2019",
+    "description": "Calzado",
+    "weightKg": 7.2,
+    "priority": "Express"
+  },
+  {
+    "customer": "Tomás Aguilar",
+    "address": "Calle Morelos 233",
+    "destinationNode": 4,
+    "trackingNumber": "GU-2020",
+    "description": "Equipo de oficina",
+    "weightKg": 1.9,
+    "priority": "Standard"
+  },
+  {
+    "customer": "Ana Torres",
+    "address": "Calle Morelos 300",
+    "destinationNode": 6,
+    "trackingNumber": "ENV-A17",
+    "description": "Electrónicos",
+    "weightKg": 210,
+    "priority": "Standard"
+  },
+  {
+    "customer": "Jorge Salinas",
+    "address": "Av. Reforma 311",
+    "destinationNode": 7,
+    "trackingNumber": "ENV-B03",
+    "description": "Juguetes",
+    "weightKg": 185.5,
+    "priority": "Express"
+  },
+  {
+    "customer": "Sofía Navarro",
+    "address": "Calle 5 de Mayo 322",
+    "destinationNode": 8,
+    "trackingNumber": "ENV-C88",
+    "description": "Herramientas",
+    "weightKg": 140,
+    "priority": "Standard"
+  },
+  {
+    "customer": "Raúl Cisneros",
+    "address": "Av. Universidad 333",
+    "destinationNode": 9,
+    "trackingNumber": "ENV-D42",
+    "description": "Medicamentos",
+    "weightKg": 96.4,
+    "priority": "Express"
+  },
+  {
+    "customer": "Lucía Herrera",
+    "address": "Calle Allende 344",
+    "destinationNode": 3,
+    "trackingNumber": "ENV-E19",
+    "description": "Calzado",
+    "weightKg": 260,
+    "priority": "Standard"
+  },
+  {
+    "customer": "Hugo Cabrera",
+    "address": "Av. Juárez 355",
+    "destinationNode": 4,
+    "trackingNumber": "ENV-F55",
+    "description": "Equipo de oficina",
+    "weightKg": 75,
+    "priority": "Standard"
+  },
+  {
+    "customer": "Camila Rojas",
+    "address": "Calle Hidalgo 366",
+    "destinationNode": 6,
+    "trackingNumber": "ENV-G21",
+    "description": "Documentos",
+    "weightKg": 160,
+    "priority": "Express"
+  },
+  {
+    "customer": "Luis Mora",
+    "address": "Blvd. Las Torres 377",
+    "destinationNode": 7,
+    "trackingNumber": "ENV-H64",
+    "description": "Ropa",
+    "weightKg": 52.8,
+    "priority": "Standard"
+  },
+  {
+    "customer": "Cliente Duplicado",
+    "address": "Calle Demo 1",
+    "destinationNode": 8,
+    "trackingNumber": "GU-2005",
+    "description": "Guía repetida (se omite)",
+    "weightKg": 2.0,
+    "priority": "Standard"
+  },
+  {
+    "customer": "Cliente Sin Peso",
+    "address": "Calle Demo 2",
+    "destinationNode": 9,
+    "trackingNumber": "ENV-X00",
+    "description": "Peso inválido (se omite)",
+    "weightKg": 0,
+    "priority": "Express"
+  }
+]
