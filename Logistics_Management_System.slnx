@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Logistics_Management_System.Tests/Logistics_Management_System.Tests.csproj" />
+  <Project Path="Logistics_Management_System/Logistics_Management_System.csproj" />
+</Solution>
