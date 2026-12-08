@@ -211,4 +211,4 @@ El formulario *Nuevo envío* empieza plegado (botón **+ Nuevo envío**) y sigue
 ## Entregables
 
 - Documento técnico: [`docs/DocumentacionTecnicaLogistica.pdf`](docs/DocumentacionTecnicaLogistica.pdf) (también en `.docx`); diagramas en [`docs/diagramas`](docs/diagramas)
-- Video demostrativo (YouTube): [enlace pendiente]
+- Video demostrativo (YouTube): [\[enlace\]](https://youtu.be/GZ2-LwufcrE?si=Pc8LJYPJJXzT1HOw)
