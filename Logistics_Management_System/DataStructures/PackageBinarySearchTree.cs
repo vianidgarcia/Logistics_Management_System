@@ -48,8 +48,6 @@ public sealed class PackageBinarySearchTree : IPackageIndex
     /// <summary>Altura del árbol (0 si está vacío). Con el balanceo AVL es O(log n).</summary>
     public int Height => HeightOf(_root);
 
-    // ── Utilidades de balanceo ───────────────────────────────────────────────
-
     private static int HeightOf(AvlNode? node) => node?.Height ?? 0;
 
     private static void UpdateHeight(AvlNode node) =>
@@ -104,8 +102,6 @@ public sealed class PackageBinarySearchTree : IPackageIndex
 
         return node;
     }
-
-    // ── Operaciones ──────────────────────────────────────────────────────────
 
     /// <inheritdoc/>
     /// <remarks>
@@ -182,7 +178,7 @@ public sealed class PackageBinarySearchTree : IPackageIndex
         for (int i = 0; i < length; i++)
         {
             visited[i] = path[i];
-            path[i] = null!;   // Nulificar referencia huérfana
+            path[i] = null!;
         }
         return found;
     }

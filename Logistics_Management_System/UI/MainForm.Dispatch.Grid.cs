@@ -109,8 +109,6 @@ public sealed partial class MainForm
 
     private int? SelectedOrderId() => _dgvOrders.CurrentRow?.Cells[0].Value as int?;
 
-    // ── Refrescos ────────────────────────────────────────────────────────────
-
     private void RefreshOrdersGrid()
     {
         _dgvOrders.SuspendLayout();

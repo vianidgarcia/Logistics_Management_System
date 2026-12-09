@@ -67,8 +67,6 @@ internal sealed class RoutePlanner
         return graph;
     }
 
-    // ───────────────────────── Dijkstra y alcanzabilidad ─────────────────────────
-
     /// <summary>Dijkstra desde el depósito con la red actual (tramos cerrados incluidos).</summary>
     public DijkstraRouter.DijkstraResult ComputeFromDepot() => _dijkstra.ComputeShortestPaths(DepotNodeId);
 
@@ -115,8 +113,6 @@ internal sealed class RoutePlanner
         return _reconstructor.ReconstructPath(result, destNode).Path;
     }
 
-    // ───────────────────────── Puntos de entrega ─────────────────────────
-
     /// <summary>Puntos de entrega de la red (los destinos válidos de un pedido), en orden de nodo. O(V).</summary>
     public LogisticsNode[] GetDeliveryPoints()
     {
@@ -141,8 +137,6 @@ internal sealed class RoutePlanner
         LogisticsNode node = _graph.GetNode(nodeId);
         return node.NodeType == LogisticsNodeType.DeliveryPoint ? node : null;
     }
-
-    // ───────────────────────── Cierre y reapertura de tramos ─────────────────────────
 
     /// <summary>
     /// Cierra un tramo de la red (por obras o accidente): elimina la arista <paramref name="from"/> → <paramref name="to"/>
@@ -185,7 +179,7 @@ internal sealed class RoutePlanner
         _graph.AddEdge(segment.From, segment.To, segment.Weight, segment.IsBidirectional);
 
         for (int i = index; i < _closedRoadCount - 1; i++) _closedRoads[i] = _closedRoads[i + 1];
-        _closedRoads[--_closedRoadCount] = null;   // Nulificar la referencia huérfana
+        _closedRoads[--_closedRoadCount] = null;
     }
 
     /// <summary>Tramos cerrados actualmente, en el orden en que se cerraron. O(c).</summary>
@@ -274,8 +268,6 @@ internal sealed class RoutePlanner
             if (e.Destination == to) return e;
         return null;
     }
-
-    // ───────────────────────── Salida de un vehículo ─────────────────────────
 
     /// <summary>Recorrido por vecino más cercano: nodos de la ruta, paradas visitadas en orden y distancia de cada tramo.</summary>
     private sealed record Tour(int[] Nodes, int[] VisitedStops, double[] Legs, double TotalKm);
@@ -449,8 +441,6 @@ internal sealed class RoutePlanner
     private InvalidOperationException NoReachableDestination(string vehicleId) =>
         new($"Ningún pedido del vehículo {vehicleId} tiene un destino alcanzable desde {_graph.GetNode(DepotNodeId).Name}.");
 
-    // ───────────────────────── Hoja de ruta y tiempo ─────────────────────────
-
     /// <summary>
     /// Texto de la hoja de ruta de un vehículo: salida, paradas con su tramo y los pedidos de cada una,
     /// y distancia total.
@@ -480,8 +470,6 @@ internal sealed class RoutePlanner
     /// </summary>
     public int EstimateTravelMinutes(double distanceKm) =>
         (int)Math.Round(distanceKm / AverageSpeedKmh * 60, MidpointRounding.AwayFromZero);
-
-    // ───────────────────────── Utilidades de arreglos ─────────────────────────
 
     private static int[] Grow(int[] source, int count)
     {

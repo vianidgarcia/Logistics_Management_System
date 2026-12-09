@@ -63,7 +63,7 @@ internal sealed class OrderRegistry
             _packageIndex.Delete(order.Packages[i].TrackingNumber);
 
         if (_orderCount > 0 && ReferenceEquals(_allOrders[_orderCount - 1], order))
-            _allOrders[--_orderCount] = default!; // Nulificar referencia huérfana
+            _allOrders[--_orderCount] = default!;
     }
 
     /// <summary>

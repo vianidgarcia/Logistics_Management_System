@@ -81,8 +81,6 @@ public sealed class LogisticsService
         _fleetMonitor   = new FleetMonitor(_fleet, _dispatch);
     }
 
-    // ───────────────────────── Operaciones que coordinan varias partes ─────────────────────────
-
     /// <summary>
     /// Registra un pedido: lo indexa en el AVL, lo recibe en el buffer de recepción
     /// (que se vacía hacia la cola de prioridad al llenarse o al asignar) y apila el
@@ -218,7 +216,7 @@ public sealed class LogisticsService
     public (Order[] Orders, int Count) GetOrdersView(OrderStatus? status, ShipmentPriority? priority,
                                                      OrderSortCriteria criteria, bool descending)
     {
-        RefreshDispatchTurns();   // la columna «Turno» y su ordenamiento dependen del orden actual de la cola
+        RefreshDispatchTurns();
         return _registry.GetOrdersView(status, priority, criteria, descending);
     }
 
@@ -235,8 +233,6 @@ public sealed class LogisticsService
     /// </summary>
     /// <returns>El registro revertido, o <c>null</c> si la pila está vacía.</returns>
     public AuditRecord? UndoLastAction() => _audit.UndoLastAction(_registry, _dispatch);
-
-    // ───────────────────────── Pedidos e índice (OrderRegistry) ─────────────────────────
 
     /// <summary>Búsqueda binaria por número de pedido. Complejidad: O(log n).</summary>
     public Order? FindOrderById(int orderId) => _registry.FindOrderById(orderId);
@@ -275,8 +271,6 @@ public sealed class LogisticsService
 
     /// <summary>Total de paquetes indexados en el AVL.</summary>
     public int IndexedPackageCount => _registry.IndexedPackageCount;
-
-    // ───────────────────────── Recepción y asignación (DispatchCoordinator) ─────────────────────────
 
     /// <summary>
     /// Pedidos pendientes de asignación (en el buffer de recepción o en la cola de prioridad),
@@ -333,8 +327,6 @@ public sealed class LogisticsService
     /// <returns>Cuántos pedidos vivos se movieron a la cola de prioridad.</returns>
     public int FlushReceptionBuffer() => _dispatch.FlushReceptionBuffer();
 
-    // ───────────────────────── Flota (FleetMonitor) ─────────────────────────
-
     /// <summary>Flota vehicular del sistema.</summary>
     public Fleet Fleet => _fleet;
 
@@ -353,8 +345,6 @@ public sealed class LogisticsService
     /// <summary>Entregas que faltan para que el primer vehículo en ruta vuelva al depósito (0 si ninguno está en ruta). O(v).</summary>
     public int DeliveriesToFreeFirstVehicle => _fleetMonitor.DeliveriesToFreeFirstVehicle;
 
-    // ───────────────────────── Auditoría (AuditTrail) ─────────────────────────
-
     /// <summary>Registros de la pila de auditoría, de la cima al fondo.</summary>
     public AuditRecord[] GetAuditSnapshot() => _audit.ToArray();
 
@@ -363,8 +353,6 @@ public sealed class LogisticsService
 
     /// <summary>Registro en la cima de la pila de auditoría (la acción que revertiría Undo), o <c>null</c>. O(1).</summary>
     public AuditRecord? PeekLastAction() => _audit.PeekLast();
-
-    // ───────────────────────── Red vial y rutas (RoutePlanner) ─────────────────────────
 
     /// <summary>Grafo de la red logística.</summary>
     public WeightedGraph LogisticsGraph => _logisticsGraph;

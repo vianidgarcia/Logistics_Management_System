@@ -92,7 +92,6 @@ public sealed partial class MainForm
         rt.RowStyles.Add(new RowStyle(SizeType.Absolute, UiMetrics.ResultsHeaderHeight));
         rt.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        // Encabezado: título y selector de vista
         TableLayoutPanel head = new() { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Margin = Padding.Empty };
         head.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         head.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, UiMetrics.TableToggleWidth));
@@ -111,7 +110,6 @@ public sealed partial class MainForm
         head.Controls.Add(_btnViewCharts, 2, 0);
         rt.Controls.Add(head, 0, 0);
 
-        // Vista de tabla
         _dgvBenchmarks = new DataGridView { Dock = DockStyle.Fill };
         StyleGrid(_dgvBenchmarks);
         _dgvBenchmarks.Columns.Add(Column("ColTest",       "Prueba", UiMetrics.BenchTestColumnWeight));
@@ -124,7 +122,6 @@ public sealed partial class MainForm
         _lblBenchEmpty = AttachEmptyState(_dgvBenchmarks, "Sin resultados todavía.\r\nPresione Ejecutar pruebas para generarlos.");
         _tableView = _dgvBenchmarks;
 
-        // Vista de gráficas: ordenamiento y búsqueda lado a lado
         // Cinco gráficas en una cuadrícula de 6 columnas × 2 filas que ocupa todo el espacio:
         // arriba tres de 2 columnas y abajo dos de 3. Si la ventana es muy pequeña, el panel se desplaza.
         TableLayoutPanel charts = new() { Dock = DockStyle.Fill, ColumnCount = 6, RowCount = 2, Margin = Padding.Empty };
@@ -304,8 +301,6 @@ public sealed partial class MainForm
             _dgvBenchmarks.ResumeLayout();
         }
     }
-
-    // ── Gráficas ─────────────────────────────────────────────────────────────
 
     private void FillBenchmarkCharts(BenchmarkResult[] results)
     {

@@ -483,8 +483,6 @@ public sealed partial class MainForm
         if (_shownSource >= 0) ShowCalculatedRoute(_shownSource, _shownDestination);
     }
 
-    // ── Acciones ─────────────────────────────────────────────────────────────
-
     private int OriginNode      => _cmbOrigin.SelectedIndex < 0 ? -1 : _nodeOrder[_cmbOrigin.SelectedIndex];
     private int DestinationNode => _cmbDestination.SelectedIndex < 0 ? -1 : _nodeOrder[_cmbDestination.SelectedIndex];
 

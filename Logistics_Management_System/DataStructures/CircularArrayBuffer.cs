@@ -24,8 +24,8 @@ public sealed class CircularArrayBuffer<T> : IReceivingBuffer<T>
 {
     private readonly T[] _items;
     private readonly BufferMemoryConfig _memory;
-    private int _head;   // índice del elemento más antiguo
-    private int _tail;   // índice donde se escribirá el siguiente
+    private int _head;
+    private int _tail;
     private int _count;
 
     /// <param name="capacity">Capacidad fija (mayor que cero).</param>

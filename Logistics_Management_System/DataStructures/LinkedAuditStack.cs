@@ -50,7 +50,6 @@ public sealed class LinkedAuditStack<T> : IStack<T>
 
         T value = _top!.Value;
 
-        // Avanzar la cima y nulificar el enlace del nodo extraído
         StackNode orphan = _top!;
         _top = _top.Next;
         orphan.Next = default!;

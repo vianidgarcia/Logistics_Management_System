@@ -20,8 +20,6 @@ public sealed class RecursivePathReconstructor
         _graph = graph;
     }
 
-    // ── Resultado de la reconstrucción ───────────────────────────────────────
-
     /// <summary>
     /// Resultado de la reconstrucción de una ruta entre dos vértices.
     /// </summary>
@@ -43,8 +41,6 @@ public sealed class RecursivePathReconstructor
             HasRoute      = hasRoute;
         }
     }
-
-    // ── Método principal ─────────────────────────────────────────────────────
 
     /// <summary>
     /// Reconstruye la ruta desde el origen hasta <paramref name="destination"/>
@@ -84,7 +80,6 @@ public sealed class RecursivePathReconstructor
         if (!route.HasRoute)
             return "Sin ruta disponible entre los nodos seleccionados.";
 
-        // Construir la cadena de descripción con los nombres de los nodos
         string description = "";
         for (int i = 0; i < route.Path.Length; i++)
         {
@@ -95,8 +90,6 @@ public sealed class RecursivePathReconstructor
 
         return description;
     }
-
-    // ── Métodos privados recursivos ──────────────────────────────────────────
 
     /// <summary>
     /// Cuenta recursivamente el número de vértices en la ruta desde la fuente al destino.

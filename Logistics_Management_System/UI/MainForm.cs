@@ -60,8 +60,6 @@ public sealed partial class MainForm : Form
         FormClosed += (_, _) => { _statusTimer.Dispose(); _highlightTimer.Dispose(); _tips.Dispose(); };
     }
 
-    // ── Estructura general ───────────────────────────────────────────────────
-
     private void BuildShell()
     {
         Panel content = new() { Dock = DockStyle.Fill, BackColor = Theme.Surface };
@@ -97,10 +95,10 @@ public sealed partial class MainForm : Form
             ColumnCount = 1, RowCount = 7
         };
         rail.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        rail.RowStyles.Add(new RowStyle(SizeType.Absolute, UiMetrics.RailBrandHeight));   // marca
+        rail.RowStyles.Add(new RowStyle(SizeType.Absolute, UiMetrics.RailBrandHeight));
         for (int i = 0; i < 4; i++) rail.RowStyles.Add(new RowStyle(SizeType.Absolute, UiMetrics.RailNavHeight));
-        rail.RowStyles.Add(new RowStyle(SizeType.Percent, 100));   // espacio
-        rail.RowStyles.Add(new RowStyle(SizeType.Absolute, UiMetrics.RailTotalsHeight));  // totales
+        rail.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        rail.RowStyles.Add(new RowStyle(SizeType.Absolute, UiMetrics.RailTotalsHeight));
 
         // Marca (sin posiciones absolutas: se apila con un FlowLayoutPanel)
         FlowLayoutPanel brand = new()
@@ -121,7 +119,6 @@ public sealed partial class MainForm : Form
         });
         rail.Controls.Add(brand, 0, 0);
 
-        // Navegación
         (string Text, string Glyph, string Tip)[] items =
         {
             ("Despacho",    "", "Registrar y asignar envíos (Ctrl+1)"),
@@ -143,7 +140,6 @@ public sealed partial class MainForm : Form
             rail.Controls.Add(nav, 0, i + 1);
         }
 
-        // Totales
         TableLayoutPanel totals = new()
         {
             Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 6, Padding = new Padding(22, 0, 22, 14)
@@ -222,8 +218,6 @@ public sealed partial class MainForm : Form
         }
         return base.ProcessCmdKey(ref msg, keyData);
     }
-
-    // ── Totales y estado ─────────────────────────────────────────────────────
 
     private void RefreshSummary()
     {

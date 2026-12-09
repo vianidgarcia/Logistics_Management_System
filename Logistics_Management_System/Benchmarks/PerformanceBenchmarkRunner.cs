@@ -87,7 +87,6 @@ public sealed class PerformanceBenchmarkRunner
             Package[] packages = _generator.Generate(count);
             Package[] sortCopy = CopyArray(packages, count);
 
-            // QuickSort por peso, código postal y prioridad sobre los mismos datos.
             for (int c = 0; c < SortCriteriaList.Length; c++)
             {
                 PackageQuickSorter.SortCriteria criteria = SortCriteriaList[c];

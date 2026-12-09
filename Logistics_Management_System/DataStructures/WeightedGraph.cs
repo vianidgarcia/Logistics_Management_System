@@ -82,7 +82,7 @@ public sealed class WeightedGraph : IGraph
             {
                 if (previous is null) _adjacencyList[from] = current.Next;
                 else previous.Next = current.Next;
-                current.Next = null;   // Nulificar la referencia del nodo eliminado
+                current.Next = null;
                 return current.IsBidirectional;
             }
             previous = current;

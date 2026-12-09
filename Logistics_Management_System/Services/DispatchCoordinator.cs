@@ -47,8 +47,6 @@ internal sealed class DispatchCoordinator
             preloaded[i].IsQueued = true;
     }
 
-    // ───────────────────────── Estado del buffer y de la cola ─────────────────────────
-
     /// <summary>Pedidos pendientes de asignación (buffer o cola de prioridad), sin contar los cancelados.</summary>
     public int QueuedOrderCount => _receptionBuffer.Count + _dispatchQueue.Count - _cancelledPending;
 
@@ -82,8 +80,6 @@ internal sealed class DispatchCoordinator
             if (o.Priority == ShipmentPriority.Express) express++; else standard++;
         }
     }
-
-    // ───────────────────────── Recepción y borrado perezoso ─────────────────────────
 
     /// <summary>Recibe un pedido; si el buffer estático está lleno lo vacía antes hacia la cola de prioridad.</summary>
     public void Receive(Order order)
@@ -159,8 +155,6 @@ internal sealed class DispatchCoordinator
         return result;
     }
 
-    // ───────────────────────── Cambio de buffer ─────────────────────────
-
     /// <summary>
     /// Cambia el buffer de recepción por otro de la implementación indicada, migrando en orden FIFO los pedidos
     /// que esperan. Los pedidos cancelados que seguían dentro se descartan en el trayecto. Si los pedidos vivos no
@@ -220,8 +214,6 @@ internal sealed class DispatchCoordinator
             ? new CircularArrayBuffer<Order>(_config.ReceptionCapacity, _bufferMemory)
             : new LinkedQueueBuffer<Order>(memory: _bufferMemory);
 
-    // ───────────────────────── Orden de salida y turnos ─────────────────────────
-
     /// <summary>
     /// Siguiente pedido vivo en salir, sin sacarlo de las estructuras. Descarta los cancelados del frente del
     /// heap y también mira el buffer de recepción, porque se vacía hacia la cola antes de cada asignación.
@@ -243,7 +235,7 @@ internal sealed class DispatchCoordinator
             Order candidate = buffered[i];
             if (candidate.Status == OrderStatus.Cancelled) continue;
             if (best is null || DispatchOrderKey.LeavesBefore(candidate, best)) best = candidate;
-            buffered[i] = default!;   // Nulificar referencia huérfana
+            buffered[i] = default!;
         }
         return best;
     }
@@ -293,8 +285,6 @@ internal sealed class DispatchCoordinator
         }
         return lightest;
     }
-
-    // ───────────────────────── Asignación ─────────────────────────
 
     /// <summary>Lo que dejó la revisión de candidatos de la cola en una llamada a <see cref="AssignNextOrder"/>.</summary>
     private sealed class CandidateScan
@@ -396,7 +386,7 @@ internal sealed class DispatchCoordinator
         for (int i = 0; i < scan.SkippedCount; i++)
         {
             Requeue(scan.Skipped[i]);
-            scan.Skipped[i] = default!;   // Nulificar referencia huérfana
+            scan.Skipped[i] = default!;
         }
     }
 

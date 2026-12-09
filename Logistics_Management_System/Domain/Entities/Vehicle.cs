@@ -81,7 +81,7 @@ public sealed class Vehicle
             return null;
 
         Order order = AssignedOrders[--AssignedOrderCount];
-        AssignedOrders[AssignedOrderCount] = default!; // Nulificar referencia huérfana
+        AssignedOrders[AssignedOrderCount] = default!;
         order.AssignedVehicle = null;
         return order;
     }
@@ -103,7 +103,7 @@ public sealed class Vehicle
         for (int i = index; i < AssignedOrderCount - 1; i++)
             AssignedOrders[i] = AssignedOrders[i + 1];
 
-        AssignedOrders[--AssignedOrderCount] = default!; // Nulificar referencia huérfana
+        AssignedOrders[--AssignedOrderCount] = default!;
         order.AssignedVehicle = null;
         return true;
     }

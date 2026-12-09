@@ -79,8 +79,6 @@ internal sealed class BenchmarkChart : Control
         return sb.ToString();
     }
 
-    // ── Pintado ──────────────────────────────────────────────────────────────
-
     protected override void OnPaint(PaintEventArgs e)
     {
         Graphics g = e.Graphics;
@@ -233,8 +231,6 @@ internal sealed class BenchmarkChart : Control
         }
     }
 
-    // ── Ejes ─────────────────────────────────────────────────────────────────
-
     private static double[] LinearTicks(double max, out double lo, out double hi)
     {
         double rough = max / 4.0;
@@ -268,8 +264,6 @@ internal sealed class BenchmarkChart : Control
                   : v >= 10 ? v.ToString("0", CultureInfo.CurrentCulture)
                   : v >= 1 ? v.ToString("0.#", CultureInfo.CurrentCulture)
                   : v.ToString("0.###", CultureInfo.CurrentCulture);
-
-    // ── Valores al pasar el cursor ───────────────────────────────────────────
 
     protected override void OnMouseMove(MouseEventArgs e)
     {

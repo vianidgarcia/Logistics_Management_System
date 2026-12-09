@@ -76,9 +76,9 @@ public sealed partial class MainForm
 
     private Control  _registerCard    = null!;
 
-    private readonly Button[] _flowButtons = new Button[6];   // Todos + un chip por estado
+    private readonly Button[] _flowButtons = new Button[6];
 
-    private readonly Button[] _priorityChips = new Button[2];  // Express y Estándar
+    private readonly Button[] _priorityChips = new Button[2];
 
     private OrderStatus? _statusFilter;
 
@@ -217,13 +217,11 @@ public sealed partial class MainForm
         _cmbPriority.Items.AddRange(new object[] { "Express", "Estándar" });
         _cmbPriority.SelectedIndex = 1;
 
-        // Fila 1: cliente, guía, destino, prioridad
         grid.Controls.Add(ValidatedField("Cliente", _txtCustomerName), 0, 0);
         grid.Controls.Add(ValidatedField("N° de guía", _txtTracking), 1, 0);
         grid.Controls.Add(Field("Destino (punto de entrega)", _cmbDeliveryPoint), 2, 0);
         grid.Controls.Add(Field("Prioridad", _cmbPriority), 3, 0);
 
-        // Fila 2: dirección, descripción, peso y botones
         grid.Controls.Add(Field("Dirección (opcional)", _txtAddress), 0, 1);
         grid.Controls.Add(Field("Descripción (opcional)", _txtDescription), 1, 1);
         grid.Controls.Add(ValidatedField("Peso (kg)", _txtWeight), 2, 1);
@@ -329,16 +327,15 @@ public sealed partial class MainForm
         // Como máximo tres franjas sobre la tabla: acciones, filtros y (solo si hay un mensaje) resultado.
         TableLayoutPanel t = new() { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, Margin = Padding.Empty };
         t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        t.RowStyles.Add(new RowStyle(SizeType.AutoSize));       // acciones
-        t.RowStyles.Add(new RowStyle(SizeType.AutoSize));       // filtros
-        t.RowStyles.Add(new RowStyle(SizeType.AutoSize));       // mensaje (oculto si no hay)
-        t.RowStyles.Add(new RowStyle(SizeType.Percent, 100));   // tabla
+        t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        t.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         t.Controls.Add(BuildActionBar(), 0, 0);
         t.Controls.Add(BuildFilterStrip(), 0, 1);
         t.Controls.Add(BuildResultStrip(), 0, 2);
 
-        // Tabla: ocupa todo el espacio restante
         _dgvOrders = new DataGridView { Dock = DockStyle.Fill };
         StyleGrid(_dgvOrders);
         _dgvOrders.RowTemplate.Height = UiMetrics.OrderRowHeight;
@@ -519,7 +516,6 @@ public sealed partial class MainForm
             bar.Controls.Add(c, bar.ColumnCount - 1, 0);
         }
 
-        // Grupo 1: la cola
         _btnAssign = NewButton("Asignar siguiente", ButtonKind.Primary, UiMetrics.AssignButtonWidth, UiMetrics.ActionButtonHeight);
         _btnAssign.Anchor = AnchorStyles.Left;
         _btnAssign.Click += BtnAssign_Click;
@@ -534,7 +530,6 @@ public sealed partial class MainForm
         Add(_lblNext, SizeType.Percent, 100);
         Add(NewBarSeparator(), SizeType.AutoSize, 0);
 
-        // Grupo 2: el vehículo elegido
         Add(new Label
         {
             Text = "Vehículo", AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft,
@@ -565,7 +560,6 @@ public sealed partial class MainForm
         Add(_btnDepart, SizeType.Absolute, UiMetrics.DepartSlotWidth);
         Add(NewBarSeparator(), SizeType.AutoSize, 0);
 
-        // Grupo 3: el pedido seleccionado
         _btnDeliver = NewButton("Entregar", ButtonKind.Outline, UiMetrics.DeliverButtonWidth, UiMetrics.ActionButtonHeight);
         _btnDeliver.Anchor = AnchorStyles.Left;
         _btnDeliver.AccessibleName = "Confirmar entrega";
@@ -578,7 +572,6 @@ public sealed partial class MainForm
         Add(_btnCancelOrder, SizeType.Absolute, UiMetrics.CancelSlotWidth);
         Add(NewBarSeparator(), SizeType.AutoSize, 0);
 
-        // Aparte: deshacer
         _btnUndo = NewButton("Deshacer", ButtonKind.Outline, UiMetrics.UndoButtonWidth, UiMetrics.ActionButtonHeight);
         _btnUndo.Anchor = AnchorStyles.Left;
         _btnUndo.Margin = Padding.Empty;

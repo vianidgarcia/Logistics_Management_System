@@ -8,8 +8,6 @@ namespace Logistics_Management_System.UI;
 // Página 1, acciones (registrar, asignar, dar salida, entregar, cancelar, deshacer, importar/exportar y buscar).
 public sealed partial class MainForm
 {
-    // ── Acciones ─────────────────────────────────────────────────────────────
-
     private void BtnRegister_Click(object? sender, EventArgs e)
     {
         // Cada campo inválido se marca en rojo con su aviso debajo; los datos capturados se conservan.

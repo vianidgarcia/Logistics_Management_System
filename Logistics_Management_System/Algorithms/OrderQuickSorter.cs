@@ -72,7 +72,7 @@ public sealed class OrderQuickSorter
         if (Compare(arr[high], arr[low], criteria, desc) < 0) Swap(arr, low, high);
         if (Compare(arr[high], arr[mid], criteria, desc) < 0) Swap(arr, mid, high);
 
-        Swap(arr, mid, high); // la mediana queda en high y sirve de pivote
+        Swap(arr, mid, high);
     }
 
     private static int Compare(Order a, Order b, OrderSortCriteria criteria, bool descending)

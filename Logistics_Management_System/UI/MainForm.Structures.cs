@@ -253,11 +253,8 @@ public sealed partial class MainForm
                                  $"de {Plural(_service.IndexedPackageCount, "guía", "guías")}.";
     }
 
-    // ── Refresco ─────────────────────────────────────────────────────────────
-
     private void RefreshStructures()
     {
-        // Buffer de recepción
         Order[] reception = _service.GetReceptionSnapshot();
         FillList(_lstReception, reception.Length, i =>
             $"#{reception[i].OrderId,-4} {reception[i].Packages[0].TrackingNumber,-9} {Theme.PriorityText(reception[i].Priority)}",
@@ -272,7 +269,6 @@ public sealed partial class MainForm
         _cmbBufferKind.SelectedIndex = dynamic ? 1 : 0;
         _syncingBufferKind = false;
 
-        // Cola de prioridad
         (int express, int standard) = _service.GetPendingByPriority();
         _lblExpress.Text  = express.ToString();
         _lblStandard.Text = standard.ToString();
@@ -289,7 +285,6 @@ public sealed partial class MainForm
         if (dispatch.Length > 10) _lstQueue.Items.Add($"… y {dispatch.Length - 10} más");
         _lstQueue.EndUpdate();
 
-        // Pila de auditoría (cima primero)
         AuditRecord[] audit = _service.GetAuditSnapshot();
         FillList(_lstAudit, audit.Length, i =>
             (i == 0 ? "CIMA → " : "       ") + AuditLine(audit[i]), "(vacía: nada que revertir)");
@@ -298,7 +293,6 @@ public sealed partial class MainForm
             ? "Nada que deshacer."
             : "Si se presiona Deshacer: " + audit[0].DescribePendingUndo();
 
-        // Flota
         Fleet fleet = _service.Fleet;
         for (int i = 0; i < _fleetBars.Length; i++)
         {
@@ -315,7 +309,6 @@ public sealed partial class MainForm
             _fleetBars[i].Value = Math.Max(kg / v.MaxWeightKg, (double)v.AssignedOrderCount / v.MaxOrderCount);
         }
 
-        // Índice AVL
         int count = _service.IndexedPackageCount;
         _lblAvlHeight.Text = _service.IndexHeight.ToString();
         _lblAvlInfo.Text = count == 0

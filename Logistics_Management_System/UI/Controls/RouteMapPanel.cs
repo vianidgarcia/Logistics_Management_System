@@ -113,8 +113,6 @@ internal sealed class RouteMapPanel : Control
         base.Dispose(disposing);
     }
 
-    // ── Pintado ──────────────────────────────────────────────────────────────
-
     protected override void OnPaint(PaintEventArgs e)
     {
         Graphics g = e.Graphics;
@@ -535,8 +533,6 @@ internal sealed class RouteMapPanel : Control
         using SolidBrush noteBrush = new(Theme.Muted);
         g.DrawString(note, Theme.Small, noteBrush, 20, Height - 22f);
     }
-
-    // ── Geometría ────────────────────────────────────────────────────────────
 
     private static GraphicsPath NodeShape(LogisticsNodeType type, PointF c, float r)
     {

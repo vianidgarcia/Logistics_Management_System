@@ -99,7 +99,6 @@ public sealed class DijkstraRouter
         int[]    predecessors = new int[n];
         bool[]   visited      = new bool[n];
 
-        // Inicialización: distancias en infinito, predecesores en -1
         for (int i = 0; i < n; i++)
         {
             distances[i]    = double.MaxValue;
@@ -109,15 +108,14 @@ public sealed class DijkstraRouter
 
         distances[source] = 0;
 
-        // Cola de prioridad: (distancia, vértice)
         MinHeapPriorityQueue<int> pq = new(n);
         pq.Enqueue(source, 0);
 
         while (!pq.IsEmpty)
         {
-            int u = pq.Dequeue(); // Extraer el vértice con menor distancia tentativa
+            int u = pq.Dequeue();
 
-            if (visited[u]) continue; // Saltear si ya fue procesado definitivamente
+            if (visited[u]) continue;
             visited[u] = true;
 
             int[] relaxed      = recordTrace ? new int[n] : Array.Empty<int>();
@@ -133,11 +131,11 @@ public sealed class DijkstraRouter
                 {
                     distances[v]    = newDist;
                     predecessors[v] = u;
-                    pq.Enqueue(v, newDist); // Encolar con la distancia actualizada
+                    pq.Enqueue(v, newDist);
                     if (recordTrace) relaxed[relaxedCount++] = v;
                 }
 
-                edge = edge.Next; // Avanzar por la lista de adyacencia
+                edge = edge.Next;
             }
 
             if (recordTrace)
