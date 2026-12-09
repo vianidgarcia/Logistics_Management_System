@@ -50,12 +50,12 @@ internal sealed class RoutePlanner
     public static WeightedGraph BuildSampleNetwork(NetworkConfig? network = null)
     {
         network ??= new NetworkConfig();
-        WeightedGraph graph = new(network.Nodes.Length);
+        WeightedGraph graph = new(network.Nodes.Length, network.InitialVertexCapacity);
 
         for (int i = 0; i < network.Nodes.Length; i++)
         {
             NodeConfig node = network.Nodes[i];
-            graph.AddNode(new LogisticsNode(i, node.Name, node.Type, node.PostalCode));
+            graph.AddNode(new LogisticsNode(i, node.Name, node.Type, node.PostalCode, node.X, node.Y));
         }
 
         for (int i = 0; i < network.Roads.Length; i++)

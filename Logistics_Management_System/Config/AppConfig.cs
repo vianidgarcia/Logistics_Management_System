@@ -79,6 +79,15 @@ public sealed record RoadConfig(int From, int To, double DistanceKm, bool Bidire
 /// </summary>
 public sealed class NetworkConfig
 {
+    /// <summary>Capacidad inicial de los arreglos del grafo; al llenarse se duplica.</summary>
+    public int InitialVertexCapacity { get; init; } = 16;
+
+    /// <summary>Máximo de vértices que admite la red (los de ejemplo más los que se agreguen).</summary>
+    public int MaxVertices { get; init; } = 30;
+
+    /// <summary>Máximo de caracteres del nombre de un vértice.</summary>
+    public int MaxVertexNameLength { get; init; } = 30;
+
     /// <summary>Nodos de la red.</summary>
     public NodeConfig[] Nodes { get; init; } =
     {
