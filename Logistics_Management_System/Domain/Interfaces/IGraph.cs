@@ -6,6 +6,14 @@ public interface IGraph
     void AddNode(LogisticsNode node);
 
     /// <summary>
+    /// Agrega un vértice nuevo, sin tramos, con el siguiente id libre (el valor de <see cref="VertexCount"/>
+    /// antes de la llamada). Los arreglos internos crecen por duplicación al llenarse.
+    /// </summary>
+    /// <returns>El nodo creado.</returns>
+    LogisticsNode AddVertex(string name, Enums.LogisticsNodeType type, string postalCode = "",
+                            double mapX = 0, double mapY = 0);
+
+    /// <summary>
     /// Agrega un tramo ponderado entre dos vértices. Por omisión es bidireccional (no dirigido):
     /// se guardan las aristas de ida y de vuelta. Con <paramref name="bidirectional"/> en <c>false</c>
     /// solo se guarda <paramref name="from"/> → <paramref name="to"/> (calle de un sentido).
