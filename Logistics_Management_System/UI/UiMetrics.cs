@@ -156,7 +156,8 @@ internal static class UiMetrics
     public const int ColumnMinWidth = 70;
 
     // Controles dibujados
-    public const float NodeRadius = 15f;
+    public const float NodeRadius = 17f;
+    public const float RoadWidth = 2.5f;
     public const int RouteAnimationMs = 15;
     public const float MapMarginLeft = 80;
     public const float MapMarginRight = 56;

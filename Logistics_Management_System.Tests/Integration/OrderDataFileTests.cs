@@ -19,18 +19,28 @@ public sealed class OrderDataFileTests : IDisposable
     }
 
     [Fact]
-    public void ArchivoDeEjemplo_ImportaTreintaRenglones_28ValidosY2Omitidos()
+    public void ArchivoDeEjemplo_ImportaTreintaRenglones_48ValidosY2Omitidos()
     {
         LogisticsService service = DispatchHelpers.NewService();
 
         OrderDataFile.ImportResult result = OrderDataFile.Import(service, OrderDataFile.SampleFilePath);
 
-        Assert.Equal(28, result.Imported);
+        Assert.Equal(48, result.Imported);
         Assert.Equal(2, result.Skipped);
-        Assert.Equal(28, service.QueuedOrderCount);
-        Assert.Equal(28, service.IndexedPackageCount);
+        Assert.Equal(48, service.QueuedOrderCount);
+        Assert.Equal(48, service.IndexedPackageCount);
         Assert.Contains(result.Reasons, r => r.Contains("ya está registrada"));
         Assert.Contains(result.Reasons, r => r.Contains("peso"));
+    }
+
+    [Fact]
+    public void ArchivoDeEjemplo_TraePedidosDeLosDosCentros()
+    {
+        LogisticsService service = new();
+        OrderDataFile.Import(service, OrderDataFile.SampleFilePath);
+
+        Assert.NotEmpty(service.GetDispatchOrder(0));
+        Assert.NotEmpty(service.GetDispatchOrder(2));
     }
 
     [Fact]
@@ -40,7 +50,7 @@ public sealed class OrderDataFileTests : IDisposable
 
         OrderDataFile.Import(service, OrderDataFile.SampleFilePath);
 
-        Assert.True(service.IndexHeight <= 7);   // con 28 guías, el mínimo es 5; un ABB sin balanceo daría ~20
+        Assert.True(service.IndexHeight <= 7);   // con 48 guías, el mínimo es 6; un ABB sin balanceo daría ~20
         Assert.NotNull(service.FindPackageByTracking("GU-2010"));
     }
 
@@ -50,7 +60,7 @@ public sealed class OrderDataFileTests : IDisposable
         LogisticsService service = DispatchHelpers.NewService();
         OrderDataFile.Import(service, OrderDataFile.SampleFilePath);
 
-        for (int i = 0; i < 28; i++)
+        for (int i = 0; i < 48; i++)
             service.AssignNextOrder();
 
         // Con mejor ajuste los vehículos pequeños también se aprovechan
@@ -177,7 +187,7 @@ public sealed class OrderDataFileTests : IDisposable
         LogisticsService service = DispatchHelpers.NewService();
         OrderDataFile.Import(service, OrderDataFile.SampleFilePath);
 
-        for (int i = 0; i < 28; i++)
+        for (int i = 0; i < 48; i++)
             Assert.NotNull(service.UndoLastAction());
 
         Assert.Null(service.UndoLastAction());
@@ -196,8 +206,8 @@ public sealed class OrderDataFileTests : IDisposable
         LogisticsService copy = DispatchHelpers.NewService();
         OrderDataFile.ImportResult result = OrderDataFile.Import(copy, path);
 
-        Assert.Equal(28, written);
-        Assert.Equal(28, result.Imported);
+        Assert.Equal(48, written);
+        Assert.Equal(48, result.Imported);
         Assert.Equal(0, result.Skipped);
         var (orders, count) = original.GetAllOrders();
         for (int i = 0; i < count; i++)

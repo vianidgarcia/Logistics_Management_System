@@ -160,7 +160,7 @@ public sealed partial class MainForm
         bar.Controls.Add(_btnSearch);
 
         _menuFile = new ContextMenuStrip();
-        ToolStripMenuItem import = new("Importar…") { ToolTipText = "Cargar pedidos desde un archivo JSON (hay un ejemplo de 30 en la carpeta Data)." };
+        ToolStripMenuItem import = new("Importar…") { ToolTipText = "Cargar pedidos desde un archivo JSON (hay un ejemplo de 50 en la carpeta Data)." };
         ToolStripMenuItem export = new("Exportar…") { ToolTipText = "Guardar los pedidos registrados en un archivo JSON." };
         import.Click += BtnImport_Click;
         export.Click += BtnExport_Click;

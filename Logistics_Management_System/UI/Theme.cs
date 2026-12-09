@@ -45,7 +45,7 @@ internal static class Theme
     public static readonly Color GridHeader = Color.FromArgb(236, 240, 244);
     public static readonly Color ExpressBack = Color.FromArgb(253, 235, 196);
     public static readonly Color ExpressText = Color.FromArgb(107, 63, 0);
-    public static readonly Color Road = Color.FromArgb(150, 163, 176);
+    public static readonly Color Road = Color.FromArgb(104, 118, 134);
     public static readonly Color RoadClosed = Color.FromArgb(196, 40, 32);
     public static readonly Color MapDot = Color.FromArgb(226, 231, 236);
 

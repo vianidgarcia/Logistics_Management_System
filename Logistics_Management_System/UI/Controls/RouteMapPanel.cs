@@ -176,7 +176,7 @@ internal sealed class RouteMapPanel : Control
     /// <summary>Línea sin flecha para tramos de doble sentido y flecha para las calles de un solo sentido.</summary>
     private void DrawBaseEdges(Graphics g, PointF[] pts)
     {
-        using Pen pen = new(RoadColor, 2f);
+        using Pen pen = new(RoadColor, UiMetrics.RoadWidth);
         using SolidBrush head = new(RoadColor);
 
         for (int i = 0; i < pts.Length; i++)
