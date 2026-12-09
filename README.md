@@ -35,8 +35,8 @@ Aplicación de escritorio (WinForms, .NET 10) para registrar envíos con destino
 | RF-10 | Buscar un paquete por guía en el AVL y mostrar la traza de nodos visitados, comparada con la búsqueda secuencial. |
 | RF-11 | Consultar el catálogo con filtros por estado y prioridad y ordenamiento por columna. |
 | RF-12 | Calcular la ruta óptima entre dos nodos y mostrar la traza de Dijkstra. |
-| RF-13 | Cerrar y reabrir tramos de la red y recalcular la ruta mostrada. Hay un punto de entrega sin ningún tramo (Punto H) para demostrar el grafo no conexo. |
-| RF-14 | Importar y exportar pedidos en JSON (hay un archivo de ejemplo con 30 renglones, 2 de ellos inválidos a propósito). |
+| RF-13 | Agregar nuevos puntos (vértices) en la red, crear/cerrar/reabrir tramos y recalcular la ruta mostrada. Hay un punto de entrega sin ningún tramo (Punto H) para demostrar el grafo no conexo. |
+| RF-14 | Importar y exportar pedidos en JSON (el archivo de ejemplo incluye 50 pedidos variados en dos centros, más respaldo de vértices nuevos). |
 | RF-15 | Ejecutar el banco de pruebas con 10,000, 50,000 y 100,000 registros y exportar los resultados a CSV. |
 
 ### No funcionales
@@ -70,7 +70,7 @@ En Visual Studio: abrir `Logistics_Management_System.slnx` y presionar **F5**.
 
 ### Datos de ejemplo
 
-En **Despacho > Importar…** se abre el selector de archivos ya posicionado en la carpeta `Data`: elija `pedidos_ejemplo.json`. Cada renglón trae su `destinationNode` (un punto de entrega alcanzable; el Punto H, inalcanzable, no se usa en el archivo). Se registran 28 pedidos (20 con guías consecutivas `GU-2001…GU-2020`, el caso que degeneraría un árbol sin balancear, y 8 con pesos altos que llenan la flota) y se informa de los 2 renglones omitidos a propósito (guía repetida y peso inválido). Cada pedido pasa por `RegisterOrder`, así que entra al AVL, al buffer de recepción, a la cola y a la pila de auditoría, y se puede revertir uno por uno. **Exportar…** guarda el catálogo en el mismo formato.
+En **Despacho > Importar…** se abre el selector de archivos ya posicionado en la carpeta `Data`: elija `pedidos_ejemplo.json` (50 pedidos variados distribuidos en dos centros de distribución). Cada pedido pasa por `RegisterOrder`, así que entra al AVL, al buffer de recepción, a la cola y a la pila de auditoría, y se puede revertir uno por uno. **Exportar…** guarda el catálogo junto con los vértices nuevos agregados a la red, restaurándolos antes de registrar los pedidos al importar.
 
 `System.Text.Json` solo convierte el texto del archivo en objetos planos; no sustituye a ninguna estructura de datos del sistema.
 
@@ -80,7 +80,7 @@ En **Despacho > Importar…** se abre el selector de archivos ya posicionado en 
 
 ### Pruebas
 
-La solución tiene **347 casos de prueba** que generan **392 ejecuciones** (las pruebas parametrizadas corren varias veces): 387 sin las de estrés y 5 de estrés.
+La solución tiene **455 pruebas** automatizadas (incluyendo pruebas unitarias, de integración para vértices, rutas y despacho, y 5 pruebas de estrés).
 
 ```bash
 dotnet test                                    # todas las pruebas
@@ -112,8 +112,9 @@ Logistics_Management_System/
 ├── DataStructures/      LinkedAuditStack, MinHeapPriorityQueue, CircularArrayBuffer, LinkedQueueBuffer, PackageBinarySearchTree (AVL), WeightedGraph
 ├── Algorithms/          DijkstraRouter, RecursivePathReconstructor, PackageQuickSorter, OrderQuickSorter, OrderFilter, FleetLoadAssigner, LinearPackageSearcher
 ├── Benchmarks/          RandomPackageGenerator, PerformanceBenchmarkRunner, CsvBenchmarkExporter
+├── Config/              AppConfig (límites y parámetros globales)
 ├── Services/            LogisticsService (fachada), OrderRegistry, DispatchCoordinator, RoutePlanner, FleetMonitor, AuditTrail, AssignmentResult, DepartureResult, OrderDataFile (importar/exportar JSON)
-├── Data/                pedidos_ejemplo.json (30 pedidos; se copia junto al ejecutable)
+├── Data/                pedidos_ejemplo.json (50 pedidos; se copia junto al ejecutable)
 ├── UI/                  MainForm (partial por página; Despacho en cuatro archivos: construcción, acciones, tabla y mensajes), Theme, Controls (NavButton, Card, RouteMapPanel, BenchmarkChart, LoadBar)
 └── Program.cs
 Logistics_Management_System.Tests/
@@ -197,11 +198,11 @@ La página **Rutas** dibuja la red logística (11 nodos en capas de izquierda a 
 
 **Red de ejemplo.** Es un grafo **no dirigido**: `AddEdge(from, to, peso, bidirectional = true)` guarda el tramo en los dos sentidos y `RoadEdge.IsBidirectional` le dice al mapa si debe dibujar línea simple (doble sentido) o flecha. Tiene 16 tramos (31 aristas en las listas de adyacencia): 15 de doble sentido y **una sola calle de un sentido, Almacén Oeste → Punto F (13 km)**, para demostrar el caso dirigido. El **Punto H no tiene ningún tramo**: es un nodo aislado y su distancia es infinita desde cualquier origen. Todos los demás puntos de entrega se alcanzan por al menos dos caminos desde el Centro Norte, así que cerrar un tramo cambia la ruta en vez de dejar el destino aislado.
 
-**Cerrar y reabrir tramos.** Un combo lista todos los tramos abiertos («Almacén Este — Punto A · 5 km») y el botón *Cerrar tramo* lo cierra **en ambos sentidos** si es de doble sentido. `LogisticsService` guarda la distancia y el sentido originales en un arreglo propio de tramos cerrados; cada uno aparece en la lista *Tramos cerrados* con su botón *Reabrir*, que lo restaura tal como estaba. Al cerrar o reabrir se recalcula la ruta mostrada. Si no hay camino, el panel dice «Sin camino» y explica el motivo (nodo aislado o tramos cerrados). Los cierres no se revierten con Undo. El combo *Resaltar ruta activa* solo lista los vehículos que ya salieron (y se deshabilita si ninguno tiene ruta). La vista **Traza de Dijkstra** muestra, paso a paso, qué nodo queda fijado, cuáles distancias mejoran en ese paso y cómo evoluciona el vector de distancias hasta el resultado final.
+**Agregar puntos y tramos.** Desde la página **Rutas**, el formulario *Agregar punto* permite dar de alta nuevos vértices (puntos de entrega, almacenes o centros de distribución) seleccionando su posición con un clic en el mapa, refrescando automáticamente los combos y asignando origen propio a los centros nuevos. También se pueden agregar nuevos tramos entre nodos existentes y cerrar o reabrir tramos. Un combo lista todos los tramos abiertos («Almacén Este — Punto A · 5 km») y el botón *Cerrar tramo* lo cierra **en ambos sentidos** si es de doble sentido. `LogisticsService` guarda la distancia y el sentido originales en un arreglo propio de tramos cerrados; cada uno aparece en la lista *Tramos cerrados* con su botón *Reabrir*, que lo restaura tal como estaba. Al cerrar o reabrir se recalcula la ruta mostrada. Si no hay camino, el panel dice «Sin camino» y explica el motivo (nodo aislado o tramos cerrados). Los cierres no se revierten con Undo. El combo *Resaltar ruta activa* solo lista los vehículos que ya salieron (y se deshabilita si ninguno tiene ruta). La vista **Traza de Dijkstra** muestra, paso a paso, qué nodo queda fijado, cuáles distancias mejoran en ese paso y cómo evoluciona el vector de distancias hasta el resultado final.
 
 ## Página de Despacho
 
-El formulario *Nuevo envío* empieza plegado (botón **+ Nuevo envío**) y sigue abierto después de registrar para capturar otro envío. Sobre la tabla hay una **franja de flujo** (`Pendiente → Asignado → En ruta → Entregado · Cancelado`, con el conteo de cada estado; un clic filtra por ese estado) y una sola **barra de acciones** en el orden del flujo: `[Asignar siguiente] | Vehículo [combo] (n asignados) [Salida del vehículo] | [Confirmar entrega] [Cancelar pedido] | [Deshacer]`. Cada botón se habilita solo cuando tiene efecto y, si está deshabilitado, su ToolTip dice por qué; el de *Deshacer* muestra la acción que revertiría. La tabla incluye las columnas *Destino* y *Vehículo*. La barra lateral muestra *En cola*, *Registrados*, *En vehículos*, *En ruta*, *Entregados* y *En historial*. La ventana mide al menos 1280×720.
+El formulario *Nuevo envío* empieza plegado (botón **+ Nuevo envío**) y sigue abierto después de registrar para capturar otro envío. Sobre la tabla hay una **franja de flujo** (`Pendiente → Asignado → En ruta → Entregado · Cancelado`, con el conteo de cada estado; un clic filtra por ese estado) y una **barra de acciones** en el orden del flujo (incluyendo acciones por lote, asignación y salida de flota por centro de origen y estados de vehículo): `[Asignar siguiente] | Vehículo [combo] (n asignados) [Salida del vehículo] | [Confirmar entrega] [Cancelar pedido] | [Deshacer]`. Cada botón se habilita solo cuando tiene efecto y, si está deshabilitado, su ToolTip dice por qué; el de *Deshacer* muestra la acción que revertiría. La tabla incluye las columnas *Destino* y *Vehículo*. La barra lateral muestra *En cola*, *Registrados*, *En vehículos*, *En ruta*, *Entregados* y *En historial*. La ventana mide al menos 1280×720.
 
 ## Flujo de trabajo en Git
 
