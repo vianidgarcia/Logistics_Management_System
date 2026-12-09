@@ -162,7 +162,7 @@ public class OrderLifecycleTests
     public void Fifo_SeConservaAunConElBufferDeRecepcionLlenoYVariasAsignaciones()
     {
         LogisticsService service = new();
-        int total = LogisticsService.DefaultReceptionCapacity + 40;   // fuerza el vaciado del buffer a la cola
+        int total = new LogisticsService().DefaultReceptionCapacity + 40;   // fuerza el vaciado del buffer a la cola
         Order[] orders = new Order[total];
         for (int i = 0; i < total; i++)
             orders[i] = Register(service, $"E-{i:D3}", priority: ShipmentPriority.Express);

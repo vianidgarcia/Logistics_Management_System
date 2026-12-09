@@ -1,3 +1,4 @@
+using Logistics_Management_System.Config;
 using Logistics_Management_System.Domain.Interfaces;
 
 namespace Logistics_Management_System.DataStructures;
@@ -15,9 +16,6 @@ namespace Logistics_Management_System.DataStructures;
 /// <typeparam name="T">Tipo de elemento almacenado.</typeparam>
 public sealed class LinkedQueueBuffer<T> : IReceivingBuffer<T>
 {
-    private const int ObjectOverheadBytes = 40; // encabezado del objeto y campos
-    private const int NodeHeaderBytes     = 16; // encabezado de cada nodo en el heap administrado
-
     private sealed class QueueNode
     {
         public T Value;
@@ -31,17 +29,20 @@ public sealed class LinkedQueueBuffer<T> : IReceivingBuffer<T>
     }
 
     private readonly int _limit;
+    private readonly BufferMemoryConfig _memory;
     private QueueNode? _head;
     private QueueNode? _tail;
     private int _count;
 
     /// <param name="limit">Tope opcional de elementos; por omisión, sin límite.</param>
-    public LinkedQueueBuffer(int limit = int.MaxValue)
+    /// <param name="memory">Estimaciones de memoria; por omisión, las de la configuración.</param>
+    public LinkedQueueBuffer(int limit = int.MaxValue, BufferMemoryConfig? memory = null)
     {
         if (limit <= 0)
             throw new ArgumentOutOfRangeException(nameof(limit), "El límite debe ser mayor que cero.");
 
         _limit = limit;
+        _memory = memory ?? new BufferMemoryConfig();
     }
 
     public int  Count    => _count;
@@ -52,7 +53,7 @@ public sealed class LinkedQueueBuffer<T> : IReceivingBuffer<T>
     /// <inheritdoc/>
     /// <remarks>Cada nodo ocupa encabezado + referencia al valor + referencia al siguiente.</remarks>
     public long EstimatedMemoryBytes =>
-        ObjectOverheadBytes + (long)_count * (NodeHeaderBytes + 2 * IntPtr.Size);
+        _memory.LinkedOverheadBytes + (long)_count * (_memory.LinkedNodeHeaderBytes + 2 * IntPtr.Size);
 
     /// <inheritdoc/>
     /// <remarks>Complejidad: O(1).</remarks>

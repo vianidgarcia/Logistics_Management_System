@@ -87,7 +87,7 @@ public class LogisticsServiceTests
         LogisticsService service = new();
 
         Assert.True(service.GetDeliveryPoints().Length >= 6);
-        (double distance, _) = service.CalculateOptimalRoute(LogisticsService.DepotNodeId, 10);
+        (double distance, _) = service.CalculateOptimalRoute(service.DepotNodeId, 10);
         Assert.Equal(double.MaxValue, distance);                        // Punto H: sin ninguna arista
         Assert.NotNull(service.FindDeliveryPoint(10));
     }

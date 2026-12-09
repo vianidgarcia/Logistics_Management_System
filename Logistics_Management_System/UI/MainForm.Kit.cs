@@ -7,7 +7,7 @@ public sealed partial class MainForm
     /// <summary>Un solo estilo principal (azul) y uno secundario (contorno) en toda la aplicación.</summary>
     private enum ButtonKind { Primary, Outline }
 
-    private static Button NewButton(string text, ButtonKind kind, int width = 150, int height = 34)
+    private static Button NewButton(string text, ButtonKind kind, int width = UiMetrics.ButtonWidth, int height = UiMetrics.ButtonHeight)
     {
         Button b = new()
         {
@@ -18,7 +18,7 @@ public sealed partial class MainForm
         b.FlatAppearance.BorderSize = kind == ButtonKind.Outline ? 1 : 0;
 
         Color back = kind == ButtonKind.Primary ? Theme.Primary : Theme.Card;
-        Color hover = kind == ButtonKind.Primary ? Theme.PrimaryHover : Color.FromArgb(236, 241, 246);
+        Color hover = kind == ButtonKind.Primary ? Theme.PrimaryHover : Theme.ButtonHover;
         Color fore = kind == ButtonKind.Outline ? Theme.Ink : Color.White;
 
         void Apply()
@@ -83,7 +83,7 @@ public sealed partial class MainForm
             Dock = DockStyle.Fill, ColumnCount = 1, RowCount = rows.Length + 1, Margin = Padding.Empty
         };
         t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        t.RowStyles.Add(new RowStyle(SizeType.Absolute, 70)); // encabezado
+        t.RowStyles.Add(new RowStyle(SizeType.Absolute, UiMetrics.PageHeaderHeight)); // encabezado
         foreach (RowStyle r in rows) t.RowStyles.Add(r);
         return t;
     }
@@ -94,7 +94,7 @@ public sealed partial class MainForm
     };
 
     /// <summary>Campo con etiqueta encima del control, para que escale bien con el DPI.</summary>
-    private static Panel Field(string label, Control input, int labelHeight = 22)
+    private static Panel Field(string label, Control input, int labelHeight = UiMetrics.FieldLabelHeight)
     {
         Panel p = new() { Dock = DockStyle.Fill, Padding = new Padding(0, 0, 16, 0), Margin = Padding.Empty };
         input.Dock = DockStyle.Top;
@@ -126,24 +126,24 @@ public sealed partial class MainForm
         g.BorderStyle = BorderStyle.None;
         g.RowHeadersVisible = false;
         g.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
-        g.GridColor = Color.FromArgb(230, 234, 238);
+        g.GridColor = Theme.Track;
         g.EnableHeadersVisualStyles = false;
         g.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
         g.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-        g.ColumnHeadersHeight = 36;
-        g.RowTemplate.Height = 36;
+        g.ColumnHeadersHeight = UiMetrics.GridRowHeight;
+        g.RowTemplate.Height = UiMetrics.GridRowHeight;
 
         g.DefaultCellStyle.BackColor = Theme.Card;
         g.DefaultCellStyle.ForeColor = Theme.Ink;
-        g.DefaultCellStyle.SelectionBackColor = Color.FromArgb(222, 235, 248);
+        g.DefaultCellStyle.SelectionBackColor = Theme.GridSelection;
         g.DefaultCellStyle.SelectionForeColor = Theme.Ink;
         g.DefaultCellStyle.Padding = new Padding(8, 0, 8, 0);
         g.DefaultCellStyle.Font = Theme.Body;
-        g.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(249, 250, 252);
+        g.AlternatingRowsDefaultCellStyle.BackColor = Theme.StripeBack;
 
-        g.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(236, 240, 244);
+        g.ColumnHeadersDefaultCellStyle.BackColor = Theme.GridHeader;
         g.ColumnHeadersDefaultCellStyle.ForeColor = Theme.Ink;
-        g.ColumnHeadersDefaultCellStyle.SelectionBackColor = Color.FromArgb(236, 240, 244);
+        g.ColumnHeadersDefaultCellStyle.SelectionBackColor = Theme.GridHeader;
         g.ColumnHeadersDefaultCellStyle.SelectionForeColor = Theme.Ink;
         g.ColumnHeadersDefaultCellStyle.Font = Theme.SmallBold;
         g.ColumnHeadersDefaultCellStyle.Padding = new Padding(8, 0, 8, 0);
@@ -151,7 +151,7 @@ public sealed partial class MainForm
     }
 
     private static DataGridViewTextBoxColumn Column(string name, string header, float weight,
-                                                    bool right = false, Font? font = null, bool sortable = false, int minWidth = 70)
+                                                    bool right = false, Font? font = null, bool sortable = false, int minWidth = UiMetrics.ColumnMinWidth)
     {
         DataGridViewTextBoxColumn c = new()
         {

@@ -1,3 +1,4 @@
+using Logistics_Management_System.Config;
 using Logistics_Management_System.Domain.Interfaces;
 
 namespace Logistics_Management_System.DataStructures;
@@ -21,20 +22,21 @@ public sealed class BufferOverflowException : InvalidOperationException
 /// <typeparam name="T">Tipo de elemento almacenado.</typeparam>
 public sealed class CircularArrayBuffer<T> : IReceivingBuffer<T>
 {
-    private const int ObjectOverheadBytes = 32; // encabezado del objeto, campos y del arreglo
-
     private readonly T[] _items;
+    private readonly BufferMemoryConfig _memory;
     private int _head;   // índice del elemento más antiguo
     private int _tail;   // índice donde se escribirá el siguiente
     private int _count;
 
     /// <param name="capacity">Capacidad fija (mayor que cero).</param>
-    public CircularArrayBuffer(int capacity)
+    /// <param name="memory">Estimaciones de memoria; por omisión, las de la configuración.</param>
+    public CircularArrayBuffer(int capacity, BufferMemoryConfig? memory = null)
     {
         if (capacity <= 0)
             throw new ArgumentOutOfRangeException(nameof(capacity), "La capacidad debe ser mayor que cero.");
 
         _items = new T[capacity];
+        _memory = memory ?? new BufferMemoryConfig();
     }
 
     public int  Count    => _count;
@@ -44,7 +46,7 @@ public sealed class CircularArrayBuffer<T> : IReceivingBuffer<T>
 
     /// <inheritdoc/>
     /// <remarks>Se reserva el arreglo completo desde la construcción: Capacity × tamaño de referencia.</remarks>
-    public long EstimatedMemoryBytes => ObjectOverheadBytes + (long)_items.Length * IntPtr.Size;
+    public long EstimatedMemoryBytes => _memory.CircularOverheadBytes + (long)_items.Length * IntPtr.Size;
 
     /// <inheritdoc/>
     /// <remarks>Complejidad: O(1).</remarks>

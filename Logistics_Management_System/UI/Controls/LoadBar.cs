@@ -12,7 +12,7 @@ internal sealed class LoadBar : Control
     {
         SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw |
                  ControlStyles.UserPaint, true);
-        Height = 10;
+        Height = UiMetrics.LoadBarHeight;
     }
 
     [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -35,7 +35,7 @@ internal sealed class LoadBar : Control
 
         Rectangle track = new(0, 0, Width - 1, Height - 1);
         using (GraphicsPath path = Round(track))
-        using (SolidBrush back = new(Color.FromArgb(230, 234, 238)))
+        using (SolidBrush back = new(Theme.Track))
             e.Graphics.FillPath(back, path);
 
         int fillWidth = (int)Math.Round(track.Width * _value);

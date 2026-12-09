@@ -166,8 +166,8 @@ public class ReceptionBufferSwitchTests
     [InlineData(15, 23)]     // 22.5 min
     public void EstimateTravelMinutes_ALaVelocidadConstante(double km, int minutes)
     {
-        Assert.Equal(40, LogisticsService.AverageSpeedKmh);
-        Assert.Equal(minutes, LogisticsService.EstimateTravelMinutes(km));
+        Assert.Equal(40, new LogisticsService().AverageSpeedKmh);
+        Assert.Equal(minutes, new LogisticsService().EstimateTravelMinutes(km));
     }
 
     [Fact]

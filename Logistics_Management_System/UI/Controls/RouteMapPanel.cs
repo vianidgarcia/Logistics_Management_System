@@ -13,7 +13,7 @@ namespace Logistics_Management_System.UI.Controls;
 /// </summary>
 internal sealed class RouteMapPanel : Control
 {
-    private const float NodeRadius = 15f;
+    private const float NodeRadius = UiMetrics.NodeRadius;
 
     // Posiciones normalizadas (0–1) de la red de ejemplo de 11 nodos, por capas de izquierda a derecha:
     // centros de distribución (x = 0), almacenes (x = 0.42) y puntos de entrega (x = 1) en una columna.
@@ -33,13 +33,13 @@ internal sealed class RouteMapPanel : Control
         new(1.00f, 0.95f)  // 10 Punto H (sin tramos)
     };
 
-    private static readonly Color RoadColor   = Color.FromArgb(150, 163, 176);
-    private static readonly Color ClosedColor = Color.FromArgb(196, 40, 32);
+    private static readonly Color RoadColor   = Theme.Road;
+    private static readonly Color ClosedColor = Theme.RoadClosed;
 
     private static readonly Font NameFont = new("Segoe UI Semibold", 9f);
     private static readonly Font IndexFont = new("Segoe UI Semibold", 10f);
 
-    private readonly System.Windows.Forms.Timer _animation = new() { Interval = 15 };
+    private readonly System.Windows.Forms.Timer _animation = new() { Interval = UiMetrics.RouteAnimationMs };
     private readonly Bitmap _dotTile;
     private WeightedGraph? _graph;
     private RoadSegment[] _closed = Array.Empty<RoadSegment>();
@@ -56,7 +56,7 @@ internal sealed class RouteMapPanel : Control
 
         _dotTile = new Bitmap(24, 24);
         using (Graphics g = Graphics.FromImage(_dotTile))
-        using (SolidBrush b = new(Color.FromArgb(226, 231, 236)))
+        using (SolidBrush b = new(Theme.MapDot))
         {
             g.Clear(Theme.Card);
             g.FillRectangle(b, 11, 11, 2, 2);
@@ -157,7 +157,7 @@ internal sealed class RouteMapPanel : Control
     private PointF[] ComputePoints()
     {
         int n = _graph!.VertexCount;
-        const float left = 70f, right = 96f, top = 30f, bottom = 54f;
+        const float left = UiMetrics.MapMarginLeft, right = UiMetrics.MapMarginRight, top = UiMetrics.MapMarginTop, bottom = UiMetrics.MapMarginBottom;
         RectangleF area = new(left, top, Math.Max(10, Width - left - right), Math.Max(10, Height - top - bottom));
         PointF[] pts = new PointF[n];
 

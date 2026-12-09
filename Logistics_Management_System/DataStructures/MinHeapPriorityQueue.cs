@@ -44,6 +44,9 @@ public sealed class MinHeapPriorityQueue<T> : IPriorityQueue<T>
     /// <inheritdoc/>
     public int Count => _count;
 
+    /// <summary>Comparaciones entre nodos hechas por sift-up y sift-down desde la creación del montículo.</summary>
+    public long Comparisons { get; private set; }
+
     /// <inheritdoc/>
     public bool IsEmpty => _count == 0;
 
@@ -117,6 +120,7 @@ public sealed class MinHeapPriorityQueue<T> : IPriorityQueue<T>
     /// </summary>
     private bool IsLess(int a, int b)
     {
+        Comparisons++;
         if (_heap[a].Priority != _heap[b].Priority)
             return _heap[a].Priority < _heap[b].Priority;
         return _heap[a].Sequence < _heap[b].Sequence;

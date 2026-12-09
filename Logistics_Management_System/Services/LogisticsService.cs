@@ -1,3 +1,4 @@
+using Logistics_Management_System.Config;
 using Logistics_Management_System.Algorithms;
 using Logistics_Management_System.DataStructures;
 using Logistics_Management_System.Domain.Entities;
@@ -20,6 +21,7 @@ namespace Logistics_Management_System.Services;
 /// </summary>
 public sealed class LogisticsService
 {
+    private readonly AppConfig _config;
     private readonly Fleet _fleet = new();
     private readonly WeightedGraph _logisticsGraph;
 
@@ -32,42 +34,50 @@ public sealed class LogisticsService
     private int _nextOrderId    = 1;
     private int _nextCustomerId = 1;
 
-    /// <summary>Nodo de la red de ejemplo desde donde salen los vehículos (Centro Norte, centro de distribución).</summary>
-    public const int DepotNodeId = RoutePlanner.DepotNodeId;
+    /// <summary>Nodo desde donde salen los vehículos.</summary>
+    public int DepotNodeId => _config.Routing.DepotNodeId;
 
     /// <summary>Capacidad del buffer de recepción estático que se usa por omisión.</summary>
-    public const int DefaultReceptionCapacity = DispatchCoordinator.DefaultReceptionCapacity;
+    public int DefaultReceptionCapacity => _config.Dispatch.ReceptionCapacity;
 
-    /// <summary>
-    /// Velocidad media constante con la que se estima el tiempo de una hoja de ruta, en km/h.
-    /// Es una simplificación: no considera tráfico, paradas ni descarga.
-    /// </summary>
-    public const double AverageSpeedKmh = RoutePlanner.AverageSpeedKmh;
+    /// <summary>Velocidad media con la que se estima el tiempo de una hoja de ruta, en km/h.</summary>
+    public double AverageSpeedKmh => _config.Routing.AverageSpeedKmh;
 
-    /// <summary>
-    /// Inicializa las estructuras de datos con un buffer de recepción estático
-    /// (<see cref="DefaultReceptionCapacity"/> pedidos) y carga la red logística de ejemplo.
-    /// </summary>
-    public LogisticsService() : this(new CircularArrayBuffer<Order>(DefaultReceptionCapacity)) { }
+    /// <summary>Inicializa el sistema con la configuración por omisión.</summary>
+    public LogisticsService()
+        : this(new CircularArrayBuffer<Order>(new DispatchConfig().ReceptionCapacity)) { }
+
+    /// <summary>Crea el sistema con un buffer de recepción estático según la configuración.</summary>
+    public static LogisticsService Create(AppConfig config) =>
+        new(new CircularArrayBuffer<Order>(config.Dispatch.ReceptionCapacity, config.BufferMemory), config);
 
     /// <summary>
     /// Inicializa el sistema con el buffer de recepción indicado (estático o dinámico).
     /// </summary>
     public LogisticsService(Domain.Interfaces.IReceivingBuffer<Order> receptionBuffer)
+        : this(receptionBuffer, new AppConfig()) { }
+
+    /// <summary>Inicializa el sistema con el buffer de recepción y la configuración indicados.</summary>
+    public LogisticsService(Domain.Interfaces.IReceivingBuffer<Order> receptionBuffer, AppConfig config)
     {
         ArgumentNullException.ThrowIfNull(receptionBuffer);
+        ArgumentNullException.ThrowIfNull(config);
+        _config = config;
 
-        // Flota de demostración (la asignación es de mejor ajuste: vehículo con menos holgura de peso)
-        _fleet.Add(new Vehicle("VEH-001", "ABC-1234", 500.0, 50));
-        _fleet.Add(new Vehicle("VEH-002", "DEF-5678", 300.0, 30));
-        _fleet.Add(new Vehicle("VEH-003", "GHI-9012", 150.0, 15));
+        // El orden de alta importa: la asignación de mejor ajuste desempata a favor del primero
+        for (int i = 0; i < _config.Fleet.Length; i++)
+        {
+            VehicleConfig v = _config.Fleet[i];
+            _fleet.Add(new Vehicle(v.VehicleId, v.LicensePlate, v.MaxWeightKg, v.MaxOrderCount));
+        }
 
-        _logisticsGraph = RoutePlanner.BuildSampleNetwork();
+        _logisticsGraph = RoutePlanner.BuildSampleNetwork(_config.Network);
         _registry       = new OrderRegistry(new PackageBinarySearchTree());
         _audit          = new AuditTrail(new LinkedAuditStack<AuditRecord>());
-        _planner        = new RoutePlanner(_logisticsGraph, _fleet, _audit);
-        _dispatch       = new DispatchCoordinator(receptionBuffer, new MinHeapPriorityQueue<Order>(32),
-                                                  _fleet, _planner, _audit);
+        _planner        = new RoutePlanner(_logisticsGraph, _fleet, _audit, _config.Routing);
+        _dispatch       = new DispatchCoordinator(receptionBuffer,
+                                                  new MinHeapPriorityQueue<Order>(_config.Dispatch.InitialHeapCapacity),
+                                                  _fleet, _planner, _audit, _config.Dispatch, _config.BufferMemory);
         _fleetMonitor   = new FleetMonitor(_fleet, _dispatch);
     }
 
@@ -370,7 +380,7 @@ public sealed class LogisticsService
     public string BuildRouteSheet(DeliveryRoute route) => _planner.BuildRouteSheet(route);
 
     /// <summary>Tiempo estimado de viaje en minutos a la velocidad constante <see cref="AverageSpeedKmh"/>. O(1).</summary>
-    public static int EstimateTravelMinutes(double distanceKm) => RoutePlanner.EstimateTravelMinutes(distanceKm);
+    public int EstimateTravelMinutes(double distanceKm) => _planner.EstimateTravelMinutes(distanceKm);
 
     /// <summary>Indica si hay camino desde el depósito hasta el nodo con la red actual. O((V + E) log V).</summary>
     public bool IsReachableFromDepot(int nodeId) => _planner.IsReachableFromDepot(nodeId);

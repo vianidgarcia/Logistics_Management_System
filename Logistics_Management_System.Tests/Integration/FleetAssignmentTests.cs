@@ -202,12 +202,12 @@ public class FleetAssignmentTests
     public void BufferEstaticoLleno_SeVaciaHaciaLaColaYNoPierdePedidos()
     {
         LogisticsService service = new();
-        int total = LogisticsService.DefaultReceptionCapacity * 3 + 5;
+        int total = new LogisticsService().DefaultReceptionCapacity * 3 + 5;
         for (int i = 0; i < total; i++)
             Register(service, $"G-{i:D4}");
 
         Assert.Equal(total, service.QueuedOrderCount);
-        Assert.True(service.ReceptionBufferCount <= LogisticsService.DefaultReceptionCapacity);
+        Assert.True(service.ReceptionBufferCount <= new LogisticsService().DefaultReceptionCapacity);
         Assert.Equal(total, service.GetAllOrders().Count);
     }
 

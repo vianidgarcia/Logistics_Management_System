@@ -9,7 +9,7 @@ namespace Logistics_Management_System.UI;
 // La explicación de por qué existe cada una vive aquí, para no recargar las páginas de trabajo.
 public sealed partial class MainForm
 {
-    private const int MaxListedItems = 300;
+    
 
     private ListBox _lstReception = null!;
     private Label   _lblReceptionMeta = null!;
@@ -61,8 +61,8 @@ public sealed partial class MainForm
         Card card = new() { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 14, 14) };
         TableLayoutPanel t = new() { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Margin = Padding.Empty };
         t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        t.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
-        t.RowStyles.Add(new RowStyle(SizeType.Absolute, 62));
+        t.RowStyles.Add(new RowStyle(SizeType.Absolute, UiMetrics.StructureTitleHeight));
+        t.RowStyles.Add(new RowStyle(SizeType.Absolute, UiMetrics.StructureWhyHeight));
         t.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         t.Controls.Add(NewCardTitle(title), 0, 0);
@@ -81,12 +81,12 @@ public sealed partial class MainForm
     private static ListBox NewList() => new()
     {
         BorderStyle = BorderStyle.None, Font = Theme.Mono, IntegralHeight = false,
-        BackColor = Color.FromArgb(249, 250, 252), ForeColor = Theme.Ink
+        BackColor = Theme.StripeBack, ForeColor = Theme.Ink
     };
 
     private static Label NewMeta() => new()
     {
-        Dock = DockStyle.Bottom, Height = 24, Font = Theme.SmallBold, ForeColor = Theme.Ink,
+        Dock = DockStyle.Bottom, Height = UiMetrics.MetaHeight, Font = Theme.SmallBold, ForeColor = Theme.Ink,
         TextAlign = ContentAlignment.BottomLeft
     };
 
@@ -105,14 +105,14 @@ public sealed partial class MainForm
     {
         _lstReception = NewList();
         _lblReceptionMeta = NewMeta();
-        _lblReceptionMeta.Height = 40;
+        _lblReceptionMeta.Height = UiMetrics.ReceptionMetaHeight;
         _lblBufferNote = new Label
         {
-            Dock = DockStyle.Bottom, Height = 34, Font = Theme.Small, ForeColor = Theme.Muted
+            Dock = DockStyle.Bottom, Height = UiMetrics.BufferNoteHeight, Font = Theme.Small, ForeColor = Theme.Muted
         };
 
         _cmbBufferKind = NewCombo();
-        _cmbBufferKind.Items.Add($"Estático (cola circular, {LogisticsService.DefaultReceptionCapacity})");
+        _cmbBufferKind.Items.Add($"Estático (cola circular, {_service.DefaultReceptionCapacity})");
         _cmbBufferKind.Items.Add("Dinámico (cola enlazada)");
         _cmbBufferKind.Dock = DockStyle.Top;
         _cmbBufferKind.AccessibleName = "Implementación del buffer de recepción";
@@ -134,8 +134,8 @@ public sealed partial class MainForm
         TableLayoutPanel t = new() { ColumnCount = 2, RowCount = 3, Margin = Padding.Empty };
         t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        t.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
-        t.RowStyles.Add(new RowStyle(SizeType.Absolute, 20));
+        t.RowStyles.Add(new RowStyle(SizeType.Absolute, UiMetrics.StructureFigureRowHeight));
+        t.RowStyles.Add(new RowStyle(SizeType.Absolute, UiMetrics.StructureCaptionRowHeight));
         t.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         t.Controls.Add(_lblExpress, 0, 0);
         t.Controls.Add(_lblStandard, 1, 0);
@@ -148,7 +148,7 @@ public sealed partial class MainForm
 
         return StructureCard("Cola de prioridad",
             "Montículo binario mínimo: todo envío Express sale antes que uno Estándar. " +
-            "Insertar y extraer cuestan O(log n). Pedidos en espera y los primeros 10 en orden de salida:", t);
+            $"Insertar y extraer cuestan O(log n). Pedidos en espera y los primeros {UiMetrics.DispatchPreviewCount} en orden de salida:", t);
     }
 
     private Control BuildAuditCard()
@@ -157,7 +157,7 @@ public sealed partial class MainForm
         _lblAuditMeta = NewMeta();
         _lblAuditTop = new Label
         {
-            Dock = DockStyle.Bottom, Height = 76, Font = Theme.Small, ForeColor = Theme.Ink, Padding = new Padding(0, 6, 0, 0)
+            Dock = DockStyle.Bottom, Height = UiMetrics.AuditTopHeight, Font = Theme.Small, ForeColor = Theme.Ink, Padding = new Padding(0, 6, 0, 0)
         };
         return StructureCard("Pila de auditoría",
             "Pila LIFO con nodos enlazados. Cada registro o asignación se apila; revertir siempre deshace " +
@@ -177,9 +177,9 @@ public sealed partial class MainForm
         {
             t.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / vehicles));
             Panel row = new() { Dock = DockStyle.Fill, Margin = Padding.Empty };
-            _fleetLabels[i] = new Label { Dock = DockStyle.Top, Height = 44, Font = Theme.Body, ForeColor = Theme.Ink, AutoEllipsis = true };
-            _fleetBars[i]   = new LoadBar { Dock = DockStyle.Top, Height = 10, BackColor = Theme.Card };
-            row.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 6 });
+            _fleetLabels[i] = new Label { Dock = DockStyle.Top, Height = UiMetrics.FleetLabelHeight, Font = Theme.Body, ForeColor = Theme.Ink, AutoEllipsis = true };
+            _fleetBars[i]   = new LoadBar { Dock = DockStyle.Top, Height = UiMetrics.LoadBarHeight, BackColor = Theme.Card };
+            row.Controls.Add(new Panel { Dock = DockStyle.Top, Height = UiMetrics.FleetRowGap });
             row.Controls.Add(_fleetBars[i]);
             row.Controls.Add(_fleetLabels[i]);
             t.Controls.Add(row, 0, i);
@@ -198,7 +198,7 @@ public sealed partial class MainForm
         };
 
         _txtCompare = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "Guía a comparar", Font = Theme.Body, Margin = new Padding(0, 2, 6, 2) };
-        _btnCompare = NewButton("Comparar con secuencial", ButtonKind.Outline, 190, 30);
+        _btnCompare = NewButton("Comparar con secuencial", ButtonKind.Outline, UiMetrics.CompareButtonWidth, UiMetrics.CompareButtonHeight);
         _btnCompare.Margin = Padding.Empty;
         _btnCompare.Click += BtnCompare_Click;
         _txtCompare.KeyDown += (_, e) =>
@@ -220,9 +220,9 @@ public sealed partial class MainForm
 
         TableLayoutPanel t = new() { ColumnCount = 1, RowCount = 4, Margin = Padding.Empty };
         t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        t.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
-        t.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
-        t.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        t.RowStyles.Add(new RowStyle(SizeType.Absolute, UiMetrics.StructureFigureRowHeight));
+        t.RowStyles.Add(new RowStyle(SizeType.Absolute, UiMetrics.StructureSearchRowHeight));
+        t.RowStyles.Add(new RowStyle(SizeType.Absolute, UiMetrics.StructureButtonRowHeight));
         t.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         t.Controls.Add(_lblAvlHeight, 0, 0);
         t.Controls.Add(_lblAvlInfo, 0, 1);
@@ -280,7 +280,7 @@ public sealed partial class MainForm
         _lstQueue.BeginUpdate();
         _lstQueue.Items.Clear();
         if (dispatch.Length == 0) _lstQueue.Items.Add("(vacía: no hay pedidos esperando)");
-        for (int i = 0; i < Math.Min(10, dispatch.Length); i++)
+        for (int i = 0; i < Math.Min(UiMetrics.DispatchPreviewCount, dispatch.Length); i++)
         {
             Order o = dispatch[i];
             _lstQueue.Items.Add($"{i + 1,2}. #{o.OrderId,-4} {Theme.PriorityText(o.Priority),-8} " +
@@ -358,7 +358,7 @@ public sealed partial class MainForm
         list.Items.Clear();
         if (total == 0)
             list.Items.Add(emptyText);
-        int shown = Math.Min(total, MaxListedItems);
+        int shown = Math.Min(total, UiMetrics.MaxListedItems);
         for (int i = 0; i < shown; i++)
             list.Items.Add(text(i));
         if (total > shown)

@@ -169,7 +169,7 @@ public sealed partial class MainForm
 
             FinishAction($"{vehicleId} salió con {result.Route.Orders.Length} pedido(s): " +
                          $"{result.Route.TotalDistanceKm:0.#} km en {result.Route.Stops.Length} parada(s), " +
-                         $"unos {LogisticsService.EstimateTravelMinutes(result.Route.TotalDistanceKm)} min." +
+                         $"unos {_service.EstimateTravelMinutes(result.Route.TotalDistanceKm)} min." +
                          (result.Unreachable.Length > 0
                              ? $" {result.Unreachable.Length} pedido(s) sin camino siguen asignados al vehículo."
                              : string.Empty),

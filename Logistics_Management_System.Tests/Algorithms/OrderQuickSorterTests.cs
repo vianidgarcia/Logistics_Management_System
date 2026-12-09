@@ -1,3 +1,4 @@
+using Logistics_Management_System.Benchmarks;
 using Logistics_Management_System.Algorithms;
 using Logistics_Management_System.Domain.Entities;
 using Logistics_Management_System.Domain.Enums;
@@ -84,9 +85,9 @@ public class OrderQuickSorterTests
     [Fact]
     public void Sort_GranVolumenAleatorio_QuedaOrdenado()
     {
-        Random rng = new(42);
-        double[] weights = new double[5000];
-        for (int i = 0; i < weights.Length; i++) weights[i] = rng.Next(1, 500);
+        Package[] generated = new RandomPackageGenerator().Generate(5_000);
+        double[] weights = new double[generated.Length];
+        for (int i = 0; i < weights.Length; i++) weights[i] = generated[i].WeightKg;
         Order[] orders = WithWeights(weights);
 
         _sorter.Sort(orders, orders.Length, OrderSortCriteria.TotalWeight, false);

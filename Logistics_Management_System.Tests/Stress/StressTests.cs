@@ -1,3 +1,4 @@
+using Logistics_Management_System.Benchmarks;
 using Logistics_Management_System.Algorithms;
 using Logistics_Management_System.DataStructures;
 using Logistics_Management_System.Domain.Entities;
@@ -17,15 +18,6 @@ public class StressTests
 {
     private const int N = 100_000;
 
-    private static string[] RandomTrackingNumbers(int count, int seed)
-    {
-        Random random = new(seed);
-        string[] keys = new string[count];
-        for (int i = 0; i < count; i++)
-            keys[i] = $"G{random.Next():X8}-{i:D6}";
-        return keys;
-    }
-
     [Fact]
     public void Pila_100k_PushYPop_SinPerdidaDeDatos()
     {
@@ -42,13 +34,9 @@ public class StressTests
     [Fact]
     public void ColaDePrioridad_100k_PrioridadesAleatorias_SalenOrdenadas()
     {
-        Random random = new(7);
         MinHeapPriorityQueue<double> queue = new();
-        for (int i = 0; i < N; i++)
-        {
-            double priority = random.NextDouble() * 1_000;
-            queue.Enqueue(priority, priority);
-        }
+        foreach (Package package in new RandomPackageGenerator().Generate(N))
+            queue.Enqueue(package.WeightKg, package.WeightKg);
 
         double previous = double.MinValue;
         while (!queue.IsEmpty)
@@ -62,10 +50,14 @@ public class StressTests
     [Fact]
     public void Abb_100k_GuiasAleatorias_InsertaBuscaYElimina()
     {
-        string[] keys = RandomTrackingNumbers(N, 11);
+        Package[] packages = new RandomPackageGenerator().Generate(N);
+        string[] keys = new string[N];
         PackageBinarySearchTree tree = new();
-        foreach (string key in keys)
-            tree.Insert(Pkg(key));
+        for (int i = 0; i < N; i++)
+        {
+            keys[i] = packages[i].TrackingNumber;
+            tree.Insert(packages[i]);
+        }
 
         Assert.Equal(N, tree.Count);
         for (int i = 0; i < N; i += 97)
@@ -84,10 +76,7 @@ public class StressTests
     [Fact]
     public void QuickSort_100k_PesosAleatorios_QuedaOrdenado()
     {
-        Random random = new(3);
-        Package[] packages = new Package[N];
-        for (int i = 0; i < N; i++)
-            packages[i] = Pkg($"G{i}", 0.1 + random.NextDouble() * 100);
+        Package[] packages = new RandomPackageGenerator().Generate(N);
 
         new PackageQuickSorter().Sort(packages, SortCriteria.WeightAscending);
 

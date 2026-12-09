@@ -107,7 +107,7 @@ public class InternalServicesTests
     [Fact]
     public void RoutePlanner_TiempoEstimado_UsaLaVelocidadMedia()
     {
-        Assert.Equal(60, RoutePlanner.EstimateTravelMinutes(RoutePlanner.AverageSpeedKmh));
+        Assert.Equal(60, new LogisticsService().EstimateTravelMinutes(new LogisticsService().AverageSpeedKmh));
     }
 
     // ── DispatchCoordinator ──────────────────────────────────────────────────

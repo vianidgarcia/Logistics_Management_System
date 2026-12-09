@@ -260,7 +260,7 @@ public sealed partial class MainForm
         b.ForeColor = active ? colors.Fore : Theme.Ink;
         b.FlatAppearance.BorderSize = 1;
         b.FlatAppearance.BorderColor = active ? colors.Fore : Theme.Line;
-        b.FlatAppearance.MouseOverBackColor = active ? colors.Back : Color.FromArgb(236, 241, 246);
+        b.FlatAppearance.MouseOverBackColor = active ? colors.Back : Theme.ButtonHover;
         b.FlatAppearance.MouseDownBackColor = b.FlatAppearance.MouseOverBackColor;
     }
 }

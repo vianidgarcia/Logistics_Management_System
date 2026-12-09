@@ -1,3 +1,4 @@
+using Logistics_Management_System.Config;
 using Logistics_Management_System.Algorithms;
 using Logistics_Management_System.DataStructures;
 using Logistics_Management_System.Domain.Entities;
@@ -52,11 +53,23 @@ public sealed class PerformanceBenchmarkRunner
           + (Comparisons is long c ? $" | Comparaciones: {c:N0}" : "")
           + $" | Asignado: {AllocatedBytes:N0} B";
     }
-    private readonly RandomPackageGenerator _generator = new();
+    private readonly BenchmarkConfig        _config;
+    private readonly int                    _heapCapacity;
+    private readonly RandomPackageGenerator _generator;
     private readonly PackageQuickSorter     _sorter    = new();
+
+    /// <param name="config">Configuración; por omisión, la del programa.</param>
+    public PerformanceBenchmarkRunner(AppConfig? config = null)
+    {
+        config ??= new AppConfig();
+        _config = config.Benchmark;
+        _heapCapacity = config.Dispatch.InitialHeapCapacity;
+        _generator = new RandomPackageGenerator(config.Generator);
+    }
+
     /// <summary>
-    /// Ejecuta el banco de pruebas completo sobre los tres tamaños de datos definidos
-    /// (10k, 50k, 100k) y devuelve los resultados como arreglo.
+    /// Ejecuta el banco de ordenamiento e índice sobre los tamaños de la configuración
+    /// y devuelve los resultados como arreglo.
     /// Realiza calentamiento del JIT antes de las mediciones reales.
     /// </summary>
     /// <returns>Arreglo con todos los resultados del benchmark.</returns>
@@ -64,9 +77,7 @@ public sealed class PerformanceBenchmarkRunner
     {
         WarmUpJit();
 
-        int[] sizes = { RandomPackageGenerator.SizeSmall,
-                         RandomPackageGenerator.SizeMedium,
-                         RandomPackageGenerator.SizeLarge };
+        int[] sizes = _config.Sizes;
         BenchmarkResult[] results = new BenchmarkResult[sizes.Length * (SortCriteriaList.Length + 1)];
         int               index   = 0;
 
@@ -97,7 +108,7 @@ public sealed class PerformanceBenchmarkRunner
                     PackageBinarySearchTree bst = new();
                     for (int i = 0; i < count; i++)
                         bst.Insert(packages[i]);
-                    int step = Math.Max(1, count / 100);
+                    int step = Math.Max(1, count / _config.AbbSearchStepDivisor);
                     for (int i = 0; i < count; i += step)
                         bst.Search(packages[i].TrackingNumber);
                 }
@@ -106,9 +117,6 @@ public sealed class PerformanceBenchmarkRunner
 
         return results;
     }
-    /// <summary>
-    /// Mide el tiempo real y de CPU de la acción indicada.
-    /// </summary>
     /// <summary>Nombre de la prueba de ordenamiento en <see cref="RunAll"/>.</summary>
     public const string QuickSortTestName = "QuickSort (Peso)";
 
@@ -117,6 +125,9 @@ public sealed class PerformanceBenchmarkRunner
 
     /// <summary>Nombre de la prueba de QuickSort por prioridad.</summary>
     public const string QuickSortPriorityTestName = "QuickSort (Prioridad)";
+
+    /// <summary>Nombre de la prueba de la cola de prioridad en <see cref="RunPriorityQueue"/>.</summary>
+    public const string PriorityQueueTestName = "Cola de prioridad (insertar + extraer)";
 
     /// <summary>Nombre de la prueba combinada de inserción y búsqueda en el ABB de <see cref="RunAll"/>.</summary>
     public const string AbbInsertSearchTestName = "ABB Insert+Search";
@@ -137,6 +148,34 @@ public sealed class PerformanceBenchmarkRunner
         _                                                   => QuickSortTestName
     };
 
+    /// <summary>
+    /// Inserta todos los paquetes en el montículo mínimo (clave: peso) y los extrae todos, para cada tamaño de
+    /// la configuración. Un resultado por tamaño. Complejidad: O(n log n) en tiempo y O(n) en memoria.
+    /// </summary>
+    public BenchmarkResult[] RunPriorityQueue()
+    {
+        WarmUpJit();
+
+        int[] sizes = _config.Sizes;
+        BenchmarkResult[] results = new BenchmarkResult[sizes.Length];
+        for (int s = 0; s < sizes.Length; s++)
+        {
+            Package[] packages = _generator.Generate(sizes[s]);
+            long comparisons = 0;
+            results[s] = Measure(PriorityQueueTestName, sizes[s], () =>
+            {
+                MinHeapPriorityQueue<Package> queue = new(_heapCapacity);
+                for (int i = 0; i < packages.Length; i++)
+                    queue.Enqueue(packages[i], packages[i].WeightKg);
+                while (!queue.IsEmpty)
+                    queue.Dequeue();
+                comparisons = queue.Comparisons;
+            },
+            readComparisons: () => comparisons);
+        }
+        return results;
+    }
+
     /// <summary>Prefijo de la prueba de búsqueda en el ABB en <see cref="RunSearchComparison"/>.</summary>
     public const string AbbSearchTestName = "Búsqueda ABB";
 
@@ -145,19 +184,18 @@ public sealed class PerformanceBenchmarkRunner
 
     /// <summary>
     /// Compara la recuperación de las mismas guías en el ABB (O(log n)) y con una búsqueda
-    /// secuencial clásica (O(n)) para 10 000, 50 000 y 100 000 registros.
+    /// secuencial clásica (O(n)) para cada tamaño de la configuración.
     /// La construcción del ABB queda fuera de la medición. Devuelve 2 resultados por tamaño:
     /// primero el ABB y después la búsqueda secuencial.
     /// </summary>
-    /// <param name="keysPerSize">Cantidad de guías que se buscan en cada tamaño.</param>
-    public BenchmarkResult[] RunSearchComparison(int keysPerSize = 500)
+    /// <param name="keysPerSize">Guías que se buscan en cada tamaño; por omisión, las de la configuración.</param>
+    public BenchmarkResult[] RunSearchComparison(int? keysPerSize = null)
     {
-        if (keysPerSize < 1) throw new ArgumentOutOfRangeException(nameof(keysPerSize));
+        int perSize = keysPerSize ?? _config.SearchKeysPerSize;
+        if (perSize < 1) throw new ArgumentOutOfRangeException(nameof(keysPerSize));
         WarmUpJit();
 
-        int[] sizes = { RandomPackageGenerator.SizeSmall,
-                         RandomPackageGenerator.SizeMedium,
-                         RandomPackageGenerator.SizeLarge };
+        int[] sizes = _config.Sizes;
         BenchmarkResult[] results = new BenchmarkResult[sizes.Length * 2];
         LinearPackageSearcher linear = new();
         int index = 0;
@@ -172,7 +210,7 @@ public sealed class PerformanceBenchmarkRunner
                 bst.Insert(packages[i]);
 
             // Guías repartidas a lo largo del arreglo para no favorecer a ningún método.
-            int keys = Math.Min(keysPerSize, count);
+            int keys = Math.Min(perSize, count);
             int step = Math.Max(1, count / keys);
             string label = $"({keys} guías)";
 
@@ -196,9 +234,6 @@ public sealed class PerformanceBenchmarkRunner
         return results;
     }
 
-    /// <summary>Repeticiones de cada medición; se reporta la mediana para amortiguar el ruido del sistema.</summary>
-    public const int Repetitions = 3;
-
     /// <summary>
     /// Mide <paramref name="action"/> varias veces y devuelve la mediana de cada magnitud.
     /// <paramref name="setup"/> restablece el estado antes de cada repetición y no se cronometra.
@@ -208,12 +243,12 @@ public sealed class PerformanceBenchmarkRunner
     private BenchmarkResult Measure(string testName, int recordCount, Action action, Action? setup = null,
                                     Action? resetComparisons = null, Func<long>? readComparisons = null)
     {
-        double[] wall  = new double[Repetitions];
-        double[] cpu   = new double[Repetitions];
-        double[] bytes = new double[Repetitions];
+        double[] wall  = new double[_config.Repetitions];
+        double[] cpu   = new double[_config.Repetitions];
+        double[] bytes = new double[_config.Repetitions];
         long     comparisons = 0;
 
-        for (int r = 0; r < Repetitions; r++)
+        for (int r = 0; r < _config.Repetitions; r++)
         {
             setup?.Invoke();
             resetComparisons?.Invoke();
@@ -259,13 +294,13 @@ public sealed class PerformanceBenchmarkRunner
 
     private void WarmUpJit()
     {
-        Package[] warmup = _generator.Generate(100);
+        Package[] warmup = _generator.Generate(_config.WarmUpSize);
         _sorter.Sort(warmup, PackageQuickSorter.SortCriteria.WeightAscending);
 
         PackageBinarySearchTree bst = new();
         for (int i = 0; i < warmup.Length; i++)
             bst.Insert(warmup[i]);
-        bst.Search("TRK-0000000050");
+        bst.Search(RandomPackageGenerator.TrackingNumberFor(_config.WarmUpSize / 2));
     }
     private static void RestoreCopy(Package[] source, Package[] target, int count)
     {

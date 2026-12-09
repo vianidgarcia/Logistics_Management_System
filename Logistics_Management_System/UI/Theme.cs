@@ -35,6 +35,20 @@ internal static class Theme
     public static readonly Color DisabledBack = Color.FromArgb(225, 229, 233);
     public static readonly Color DisabledText = Color.FromArgb(84, 92, 100);
 
+    // ── Detalles de controles, series de gráficas y mapa ─────────────────────
+    public static readonly Color ButtonHover = Color.FromArgb(236, 241, 246);
+    public static readonly Color SeriesAmber = Color.FromArgb(176, 112, 0);
+    public static readonly Color SeriesTeal = Color.FromArgb(0, 128, 96);
+    public static readonly Color Track = Color.FromArgb(230, 234, 238);
+    public static readonly Color GridSelection = Color.FromArgb(222, 235, 248);
+    public static readonly Color StripeBack = Color.FromArgb(249, 250, 252);
+    public static readonly Color GridHeader = Color.FromArgb(236, 240, 244);
+    public static readonly Color ExpressBack = Color.FromArgb(253, 235, 196);
+    public static readonly Color ExpressText = Color.FromArgb(107, 63, 0);
+    public static readonly Color Road = Color.FromArgb(150, 163, 176);
+    public static readonly Color RoadClosed = Color.FromArgb(196, 40, 32);
+    public static readonly Color MapDot = Color.FromArgb(226, 231, 236);
+
     // ── Tipografía ───────────────────────────────────────────────────────────
     public static readonly Font Body      = new("Segoe UI", 9.5f);
     public static readonly Font Semibold  = new("Segoe UI Semibold", 9.5f);
@@ -45,6 +59,10 @@ internal static class Theme
     public static readonly Font Figure    = new("Segoe UI Semibold", 22f);
     public static readonly Font Mono      = new("Consolas", 10f);
     public static readonly Font Icons     = new("Segoe MDL2 Assets", 13f);
+    public static readonly Font BrandTitle = new("Segoe UI Semibold", 15f);
+    public static readonly Font RailFigure = new("Segoe UI Semibold", 12f);
+    public static readonly Font BannerIcon = new("Segoe UI Symbol", 11f);
+    public static readonly Font BannerClose = new("Segoe UI Symbol", 9f);
 
     // ── Etiquetas (chips) de estado y prioridad ──────────────────────────────
     public static (Color Back, Color Fore) Chip(string text) => text switch

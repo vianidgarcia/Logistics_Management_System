@@ -39,19 +39,19 @@ public sealed partial class MainForm
     /// <summary>Origen y destino de la ruta calculada que se muestra (-1 si no hay), para recalcularla al cerrar o reabrir tramos.</summary>
     private int _shownSource = -1, _shownDestination = -1;
 
-    private const int RouteDetailWidth = 340;
+    
 
     private Control BuildRoutingPage()
     {
         Panel page = new();
-        TableLayoutPanel body = NewPageBody(new RowStyle(SizeType.Absolute, 54), new RowStyle(SizeType.Percent, 100));
+        TableLayoutPanel body = NewPageBody(new RowStyle(SizeType.Absolute, UiMetrics.RouteHeaderRowHeight), new RowStyle(SizeType.Percent, 100));
         body.Controls.Add(NewPageHeader("Rutas", "Calcule el camino más corto entre dos puntos de la red."), 0, 0);
         body.Controls.Add(BuildRouteSelector(), 0, 1);
 
         // Mapa y tramos a la izquierda; hoja de ruta a la derecha
         TableLayoutPanel split = new() { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty };
         split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        split.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, RouteDetailWidth));
+        split.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, UiMetrics.RouteDetailWidth));
 
         TableLayoutPanel left = new()
         {
@@ -59,7 +59,7 @@ public sealed partial class MainForm
         };
         left.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         left.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        left.RowStyles.Add(new RowStyle(SizeType.Absolute, 122));
+        left.RowStyles.Add(new RowStyle(SizeType.Absolute, UiMetrics.RouteFormHeight));
         left.Controls.Add(BuildMapCard(), 0, 0);
         left.Controls.Add(BuildRoadCard(), 0, 1);
 
@@ -78,7 +78,7 @@ public sealed partial class MainForm
 
         TableLayoutPanel t = new() { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Margin = Padding.Empty };
         t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        t.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+        t.RowStyles.Add(new RowStyle(SizeType.Absolute, UiMetrics.RouteViewHeaderHeight));
         t.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         t.RowStyles.Add(new RowStyle(SizeType.AutoSize));   // aviso de tramo cerrado bajo el mapa
 
@@ -87,12 +87,12 @@ public sealed partial class MainForm
             Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1, Margin = Padding.Empty,
             Padding = new Padding(14, 8, 14, 0)
         };
-        head.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 84));
-        head.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 134));
+        head.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, UiMetrics.MapToggleWidth));
+        head.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, UiMetrics.TraceToggleSlotWidth));
         head.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        head.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 200));
-        _btnViewMap   = NewButton("Mapa", ButtonKind.Outline, 84, 28);
-        _btnViewTrace = NewButton("Traza de Dijkstra", ButtonKind.Outline, 130, 28);
+        head.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, UiMetrics.ActiveRouteComboWidth));
+        _btnViewMap   = NewButton("Mapa", ButtonKind.Outline, UiMetrics.MapToggleWidth, UiMetrics.ToggleHeight);
+        _btnViewTrace = NewButton("Traza de Dijkstra", ButtonKind.Outline, UiMetrics.TraceToggleWidth, UiMetrics.ToggleHeight);
         foreach (Button b in new[] { _btnViewMap, _btnViewTrace }) { b.Margin = Padding.Empty; b.Anchor = AnchorStyles.Left; }
         _btnViewMap.Click   += (_, _) => SetRouteView(trace: false);
         _btnViewTrace.Click += (_, _) => SetRouteView(trace: true);
@@ -123,7 +123,7 @@ public sealed partial class MainForm
             AutoSize = true, Visible = false, Font = Theme.SmallBold, ForeColor = Theme.Danger,
             Margin = new Padding(14, 2, 14, 8), AccessibleRole = AccessibleRole.Alert
         };
-        t.SizeChanged += (_, _) => _lblClosedRouteNote.MaximumSize = new Size(Math.Max(200, t.ClientSize.Width - 28), 0);
+        t.SizeChanged += (_, _) => _lblClosedRouteNote.MaximumSize = new Size(Math.Max(UiMetrics.RouteNoteMinWidth, t.ClientSize.Width - UiMetrics.RouteNoteInset), 0);
         t.Controls.Add(_lblClosedRouteNote, 0, 2);
         card.Controls.Add(t);
         RefreshActiveRouteCombo();
@@ -135,12 +135,12 @@ public sealed partial class MainForm
         TableLayoutPanel t = new() { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = Padding.Empty, Padding = new Padding(14, 0, 14, 8) };
         t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         t.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        t.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
+        t.RowStyles.Add(new RowStyle(SizeType.Absolute, UiMetrics.TraceNoteHeight));
 
         _dgvTrace = new DataGridView { Dock = DockStyle.Fill };
         StyleGrid(_dgvTrace);
-        _dgvTrace.Columns.Add(Column("ColStep",   "Paso",     50, right: true, minWidth: 54));
-        _dgvTrace.Columns.Add(Column("ColVertex", "Se fija", 150, minWidth: 134));
+        _dgvTrace.Columns.Add(Column("ColStep",   "Paso", UiMetrics.TraceStepColumnWeight, right: true, minWidth: UiMetrics.TraceStepColumnMinWidth));
+        _dgvTrace.Columns.Add(Column("ColVertex", "Se fija", UiMetrics.TraceVertexColumnWeight, minWidth: UiMetrics.TraceVertexColumnMinWidth));
         int n = _service.LogisticsGraph.VertexCount;
         for (int i = 0; i < n; i++)
             _dgvTrace.Columns.Add(Column($"ColD{i}", $"d({i})", 54, right: true, minWidth: 44));
@@ -192,8 +192,8 @@ public sealed partial class MainForm
         int vertex = e.ColumnIndex - 2;
         if (Array.IndexOf(step.RelaxedVertices, vertex) >= 0)
         {
-            e.CellStyle!.BackColor = Color.FromArgb(253, 235, 196);
-            e.CellStyle.ForeColor  = Color.FromArgb(107, 63, 0);
+            e.CellStyle!.BackColor = Theme.ExpressBack;
+            e.CellStyle.ForeColor  = Theme.ExpressText;
             e.CellStyle.SelectionBackColor = e.CellStyle.BackColor;
             e.CellStyle.SelectionForeColor = e.CellStyle.ForeColor;
         }
@@ -216,12 +216,12 @@ public sealed partial class MainForm
         Card card = new() { Dock = DockStyle.Fill, Padding = new Padding(18, 6, 18, 6), Margin = new Padding(0, 0, 0, 12) };
 
         TableLayoutPanel t = new() { Dock = DockStyle.Fill, ColumnCount = 6, RowCount = 1, Margin = Padding.Empty };
-        t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 56));
+        t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, UiMetrics.OriginLabelWidth));
         t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 52));
-        t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 62));
+        t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, UiMetrics.SwapSlotWidth));
+        t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, UiMetrics.DestinationLabelWidth));
         t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 170));
+        t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, UiMetrics.CalculateSlotWidth));
         t.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         Label Caption(string text) => new()
@@ -240,7 +240,7 @@ public sealed partial class MainForm
         t.Controls.Add(Caption("Origen"), 0, 0);
         t.Controls.Add(_cmbOrigin, 1, 0);
 
-        _btnSwap = NewButton("", ButtonKind.Outline, 34, 28);
+        _btnSwap = NewButton("", ButtonKind.Outline, UiMetrics.SwapButtonWidth, UiMetrics.SwapButtonHeight);
         _btnSwap.Font = Theme.Icons;
         _btnSwap.Margin = Padding.Empty;
         _btnSwap.Anchor = AnchorStyles.None;
@@ -255,7 +255,7 @@ public sealed partial class MainForm
         t.Controls.Add(Caption("Destino"), 3, 0);
         t.Controls.Add(_cmbDestination, 4, 0);
 
-        _btnCalculate = NewButton("Calcular ruta", ButtonKind.Primary, 150, 30);
+        _btnCalculate = NewButton("Calcular ruta", ButtonKind.Primary, UiMetrics.CalculateButtonWidth, UiMetrics.CalculateButtonHeight);
         _btnCalculate.Margin = Padding.Empty;
         _btnCalculate.Anchor = AnchorStyles.Right;
         _btnCalculate.Click += BtnCalculateRoute_Click;
@@ -277,8 +277,8 @@ public sealed partial class MainForm
 
         TableLayoutPanel t = new() { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Margin = Padding.Empty };
         t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        t.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
-        t.RowStyles.Add(new RowStyle(SizeType.Absolute, 74));
+        t.RowStyles.Add(new RowStyle(SizeType.Absolute, UiMetrics.DetailTitleHeight));
+        t.RowStyles.Add(new RowStyle(SizeType.Absolute, UiMetrics.DetailSummaryHeight));
         t.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         t.Controls.Add(NewCardTitle("Ruta calculada"), 0, 0);
 
@@ -294,11 +294,11 @@ public sealed partial class MainForm
         {
             Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2, Margin = Padding.Empty
         };
-        _steps.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 30));
+        _steps.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, UiMetrics.StepNumberWidth));
         _steps.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         _lblRouteHint = new Label
         {
-            Dock = DockStyle.Top, ForeColor = Theme.Muted, Font = Theme.Body, AutoSize = false, Height = 150
+            Dock = DockStyle.Top, ForeColor = Theme.Muted, Font = Theme.Body, AutoSize = false, Height = UiMetrics.RouteHintHeight
         };
         scroll.Controls.Add(_steps);
         scroll.Controls.Add(_lblRouteHint);
@@ -319,13 +319,13 @@ public sealed partial class MainForm
 
         TableLayoutPanel t = new() { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = Padding.Empty };
         t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        t.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
+        t.RowStyles.Add(new RowStyle(SizeType.Absolute, UiMetrics.RoadPickerHeight));
         t.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         TableLayoutPanel pick = new() { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Margin = Padding.Empty };
-        pick.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 50));
+        pick.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, UiMetrics.RoadLabelWidth));
         pick.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        pick.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
+        pick.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, UiMetrics.RoadButtonSlotWidth));
         pick.Controls.Add(new Label
         {
             Text = "Tramo", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft,
@@ -338,7 +338,7 @@ public sealed partial class MainForm
         _cmbRoad.AccessibleName = "Tramo que se cerrará";
         pick.Controls.Add(_cmbRoad, 1, 0);
 
-        _btnCloseRoad = NewButton("Cerrar tramo", ButtonKind.Outline, 120, 28);
+        _btnCloseRoad = NewButton("Cerrar tramo", ButtonKind.Outline, UiMetrics.CloseRoadButtonWidth, UiMetrics.CloseRoadButtonHeight);
         _btnCloseRoad.Margin = new Padding(0, 4, 0, 0);
         _btnCloseRoad.Click += BtnCloseRoad_Click;
         pick.Controls.Add(_btnCloseRoad, 2, 0);
@@ -373,7 +373,7 @@ public sealed partial class MainForm
         _closedList.Controls.Add(new Label
         {
             Text = closed.Length == 0 ? "Tramos cerrados: ninguno." : "Tramos cerrados:",
-            AutoSize = false, Size = new Size(closed.Length == 0 ? 400 : 110, 28),
+            AutoSize = false, Size = new Size(closed.Length == 0 ? UiMetrics.NoClosedRoadsWidth : UiMetrics.ClosedRoadLabelWidth, UiMetrics.ClosedRoadLabelHeight),
             TextAlign = ContentAlignment.MiddleLeft, ForeColor = Theme.Ink,
             Font = Theme.SmallBold, Margin = new Padding(0, 0, 8, 0)
         });
@@ -390,7 +390,7 @@ public sealed partial class MainForm
                 Text = DescribeRoad(road), AutoSize = true, TextAlign = ContentAlignment.MiddleLeft,
                 ForeColor = Theme.Danger, Font = Theme.Body, Margin = new Padding(0, 5, 6, 0)
             });
-            Button reopen = NewButton("Reabrir", ButtonKind.Outline, 70, 26);
+            Button reopen = NewButton("Reabrir", ButtonKind.Outline, UiMetrics.ReopenButtonWidth, UiMetrics.ReopenButtonHeight);
             reopen.Margin = Padding.Empty;
             reopen.AccessibleName = $"Reabrir {DescribeRoad(road)}";
             reopen.Click += (_, _) => ReopenRoad(captured);
@@ -638,8 +638,8 @@ public sealed partial class MainForm
     private static Control StopLabel(string name, string detail)
     {
         Panel p = new() { Dock = DockStyle.Fill, Margin = Padding.Empty };
-        p.Controls.Add(new Label { Text = detail, Dock = DockStyle.Top, Height = 18, Font = Theme.Small, ForeColor = Theme.Muted });
-        p.Controls.Add(new Label { Text = name, Dock = DockStyle.Top, Height = 22, Font = Theme.Semibold, ForeColor = Theme.Ink });
+        p.Controls.Add(new Label { Text = detail, Dock = DockStyle.Top, Height = UiMetrics.StepDetailHeight, Font = Theme.Small, ForeColor = Theme.Muted });
+        p.Controls.Add(new Label { Text = name, Dock = DockStyle.Top, Height = UiMetrics.StepNameHeight, Font = Theme.Semibold, ForeColor = Theme.Ink });
         return p;
     }
 

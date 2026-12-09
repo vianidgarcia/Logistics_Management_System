@@ -1,3 +1,4 @@
+using Logistics_Management_System.Benchmarks;
 using Logistics_Management_System.DataStructures;
 using Logistics_Management_System.Domain.Entities;
 using static Logistics_Management_System.Tests.TestData;
@@ -195,19 +196,13 @@ public class PackageBinarySearchTreeTests
     [Fact]
     public void EliminacionesIntercaladas_MantienenInvarianteAvl()
     {
-        Random random = new(7);
         PackageBinarySearchTree tree = new();
-        string[] keys = new string[2_000];
+        Package[] shuffled = new RandomPackageGenerator().Generate(2_000); // guías ya barajadas
+        string[] keys = new string[shuffled.Length];
         for (int i = 0; i < keys.Length; i++)
         {
-            keys[i] = $"K{i:D5}";
-            tree.Insert(Pkg(keys[i]));
-        }
-
-        for (int i = keys.Length - 1; i > 0; i--) // baraja Fisher-Yates determinista
-        {
-            int j = random.Next(i + 1);
-            (keys[i], keys[j]) = (keys[j], keys[i]);
+            keys[i] = shuffled[i].TrackingNumber;
+            tree.Insert(Pkg(RandomPackageGenerator.TrackingNumberFor(i)));
         }
 
         for (int i = 0; i < keys.Length; i += 2)

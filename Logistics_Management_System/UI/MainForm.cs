@@ -1,3 +1,4 @@
+using Logistics_Management_System.Config;
 using Logistics_Management_System.Services;
 using Logistics_Management_System.UI.Controls;
 
@@ -12,9 +13,10 @@ namespace Logistics_Management_System.UI;
 /// </summary>
 public sealed partial class MainForm : Form
 {
-    private readonly LogisticsService _service = new();
-    private readonly ToolTip _tips = new() { InitialDelay = 400, AutoPopDelay = 8000 };
-    private readonly System.Windows.Forms.Timer _statusTimer = new() { Interval = 6000 };
+    private readonly AppConfig _config;
+    private readonly LogisticsService _service;
+    private readonly ToolTip _tips = new() { InitialDelay = UiMetrics.ToolTipDelayMs, AutoPopDelay = UiMetrics.ToolTipDurationMs };
+    private readonly System.Windows.Forms.Timer _statusTimer = new() { Interval = UiMetrics.StatusMessageMs };
 
     private readonly List<NavButton> _navButtons = new();
     private readonly List<Control> _pages = new();
@@ -28,12 +30,15 @@ public sealed partial class MainForm : Form
 
     private enum Tone { Info, Success, Warn, Error }
 
-    public MainForm()
+    public MainForm(AppConfig config)
     {
+        _config = config;
+        _service = LogisticsService.Create(config);
+
         AutoScaleMode = AutoScaleMode.Dpi;
         Text          = "Logística — Despacho y ruteo";
-        Size          = new Size(1280, 720);
-        MinimumSize   = new Size(1280, 720);
+        Size          = new Size(UiMetrics.WindowWidth, UiMetrics.WindowHeight);
+        MinimumSize   = new Size(UiMetrics.WindowWidth, UiMetrics.WindowHeight);
         StartPosition = FormStartPosition.CenterScreen;
         Font          = Theme.Body;
         BackColor     = Theme.Surface;
@@ -88,14 +93,14 @@ public sealed partial class MainForm : Form
     {
         TableLayoutPanel rail = new()
         {
-            Dock = DockStyle.Left, Width = 216, BackColor = Theme.Rail,
+            Dock = DockStyle.Left, Width = UiMetrics.RailWidth, BackColor = Theme.Rail,
             ColumnCount = 1, RowCount = 7
         };
         rail.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        rail.RowStyles.Add(new RowStyle(SizeType.Absolute, 96));   // marca
-        for (int i = 0; i < 4; i++) rail.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
+        rail.RowStyles.Add(new RowStyle(SizeType.Absolute, UiMetrics.RailBrandHeight));   // marca
+        for (int i = 0; i < 4; i++) rail.RowStyles.Add(new RowStyle(SizeType.Absolute, UiMetrics.RailNavHeight));
         rail.RowStyles.Add(new RowStyle(SizeType.Percent, 100));   // espacio
-        rail.RowStyles.Add(new RowStyle(SizeType.Absolute, 204));  // totales
+        rail.RowStyles.Add(new RowStyle(SizeType.Absolute, UiMetrics.RailTotalsHeight));  // totales
 
         // Marca (sin posiciones absolutas: se apila con un FlowLayoutPanel)
         FlowLayoutPanel brand = new()
@@ -106,7 +111,7 @@ public sealed partial class MainForm : Form
         brand.Controls.Add(new Panel { BackColor = Theme.Amber, Size = new Size(30, 4), Margin = new Padding(0, 0, 0, 6) });
         brand.Controls.Add(new Label
         {
-            Text = "Logística", Font = new Font("Segoe UI Semibold", 15f), ForeColor = Theme.RailText,
+            Text = "Logística", Font = Theme.BrandTitle, ForeColor = Theme.RailText,
             AutoSize = true, Margin = new Padding(-4, 0, 0, 0)
         });
         brand.Controls.Add(new Label
@@ -121,7 +126,7 @@ public sealed partial class MainForm : Form
         {
             ("Despacho",    "", "Registrar y asignar envíos (Ctrl+1)"),
             ("Rutas",       "", "Calcular la ruta más corta (Ctrl+2)"),
-            ("Rendimiento", "", "Medir los algoritmos con 10 000 a 100 000 registros (Ctrl+3)"),
+            ("Rendimiento", "", $"Medir los algoritmos con {Count(_config.Benchmark.Sizes[0])} a {Count(_config.Benchmark.Sizes[^1])} registros (Ctrl+3)"),
             ("Estructuras", "", "Ver el contenido y la razón de cada estructura de datos (Ctrl+4)")
         };
         for (int i = 0; i < items.Length; i++)
@@ -152,7 +157,7 @@ public sealed partial class MainForm : Form
         _sumInRoute   = AddTotal(totals, 3, "En ruta");
         _sumDelivered = AddTotal(totals, 4, "Entregados");
         _sumUndo      = AddTotal(totals, 5, "En historial");
-        _tips.SetToolTip(_sumFleet, "Pedidos cargados en la flota (3 vehículos), asignados o en ruta");
+        _tips.SetToolTip(_sumFleet, $"Pedidos cargados en la flota ({_service.Fleet.Count} vehículos), asignados o en ruta");
         _tips.SetToolTip(_sumInRoute, "Pedidos que van en camino con su vehículo");
         _tips.SetToolTip(_sumDelivered, "Pedidos ya entregados");
         _tips.SetToolTip(_sumUndo, "Acciones guardadas en la pila de auditoría que todavía se pueden deshacer");
@@ -160,6 +165,10 @@ public sealed partial class MainForm : Form
 
         return rail;
     }
+
+    /// <summary>Cantidad con espacio como separador de miles, como en los textos de la interfaz.</summary>
+    private static string Count(int value) =>
+        value.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture).Replace(',', ' ');
 
     private static Label AddTotal(TableLayoutPanel t, int row, string caption)
     {
@@ -170,7 +179,7 @@ public sealed partial class MainForm : Form
         }, 0, row);
         Label value = new()
         {
-            Text = "0", ForeColor = Theme.RailText, Font = new Font("Segoe UI Semibold", 12f),
+            Text = "0", ForeColor = Theme.RailText, Font = Theme.RailFigure,
             Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleRight, AutoSize = true
         };
         t.Controls.Add(value, 1, row);

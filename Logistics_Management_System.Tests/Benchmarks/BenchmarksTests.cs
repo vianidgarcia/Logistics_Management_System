@@ -1,3 +1,4 @@
+using Logistics_Management_System.Config;
 using System.Globalization;
 using Logistics_Management_System.Benchmarks;
 using Logistics_Management_System.Domain.Entities;
@@ -6,6 +7,8 @@ namespace Logistics_Management_System.Tests.Benchmarks;
 
 public class BenchmarksTests
 {
+    private static readonly int[] Sizes = new BenchmarkConfig().Sizes;
+
     [Fact]
     public void RandomPackageGenerator_Generate_CantidadNegativa_LanzaArgumentOutOfRangeException()
     {
@@ -18,9 +21,9 @@ public class BenchmarksTests
     public void RandomPackageGenerator_Generate_10k_ProduceGuiasUnicasMezcladas()
     {
         RandomPackageGenerator generator = new();
-        Package[] packages = generator.Generate(RandomPackageGenerator.SizeSmall);
+        Package[] packages = generator.Generate(Sizes[0]);
 
-        Assert.Equal(RandomPackageGenerator.SizeSmall, packages.Length);
+        Assert.Equal(Sizes[0], packages.Length);
 
         HashSet<string> seen = new(packages.Length);
         bool anyOutOfOrder = false;
@@ -42,7 +45,7 @@ public class BenchmarksTests
 
         // Por tamaño: QuickSort por peso, por código postal, por prioridad y ABB (4 × 3 = 12).
         Assert.Equal(12, results.Length);
-        int[] sizes = { RandomPackageGenerator.SizeSmall, RandomPackageGenerator.SizeMedium, RandomPackageGenerator.SizeLarge };
+        int[] sizes = Sizes;
         for (int s = 0; s < sizes.Length; s++)
         {
             for (int k = 0; k < 4; k++)
@@ -119,6 +122,22 @@ public class BenchmarksTests
     }
 
     [Fact]
+    public void RunPriorityQueue_MideInsercionYExtraccionCompletasPorTamano()
+    {
+        var results = new PerformanceBenchmarkRunner().RunPriorityQueue();
+
+        Assert.Equal(Sizes.Length, results.Length);
+        for (int s = 0; s < Sizes.Length; s++)
+        {
+            var r = results[s];
+            Assert.Equal(PerformanceBenchmarkRunner.PriorityQueueTestName, r.TestName);
+            Assert.Equal(Sizes[s], r.RecordCount);
+            Assert.InRange((double)r.Comparisons!.Value, Sizes[s], 3.0 * Sizes[s] * Math.Log2(Sizes[s]));
+            Assert.True(r.AllocatedBytes > 0);
+        }
+    }
+
+    [Fact]
     public void CsvBenchmarkExporter_Export_UsaPuntoDecimalInvarianteEnCulturaConComa()
     {
         CultureInfo previousCulture = CultureInfo.CurrentCulture;
@@ -158,13 +177,15 @@ public class BenchmarksTests
 
 public class SearchComparisonBenchmarkTests
 {
+    private static readonly int[] Sizes = new BenchmarkConfig().Sizes;
+
     [Fact]
     public void RunSearchComparison_Devuelve2ResultadosPorTamano_ConElOrdenEsperado()
     {
         var results = new PerformanceBenchmarkRunner().RunSearchComparison(keysPerSize: 100);
 
         Assert.Equal(6, results.Length);
-        int[] sizes = { RandomPackageGenerator.SizeSmall, RandomPackageGenerator.SizeMedium, RandomPackageGenerator.SizeLarge };
+        int[] sizes = Sizes;
         for (int s = 0; s < sizes.Length; s++)
         {
             Assert.StartsWith(PerformanceBenchmarkRunner.AbbSearchTestName, results[s * 2].TestName);
@@ -189,7 +210,7 @@ public class SearchComparisonBenchmarkTests
     {
         const int keys = 100;
         var results = new PerformanceBenchmarkRunner().RunSearchComparison(keysPerSize: keys);
-        int[] sizes = { RandomPackageGenerator.SizeSmall, RandomPackageGenerator.SizeMedium, RandomPackageGenerator.SizeLarge };
+        int[] sizes = Sizes;
 
         for (int s = 0; s < sizes.Length; s++)
         {

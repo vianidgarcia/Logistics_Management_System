@@ -47,7 +47,7 @@ internal sealed class BenchmarkChart : Control
         SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint |
                  ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
         BackColor = Theme.Card;
-        MinimumSize = new Size(260, 210);
+        MinimumSize = new Size(UiMetrics.ChartMinWidth, UiMetrics.ChartMinHeight);
     }
 
     public void SetData(double[] xs, ChartSeries[] series)
@@ -94,9 +94,9 @@ internal sealed class BenchmarkChart : Control
         g.DrawString(ChartTitle, TitleFont, ink, 0, 0);
 
         // Subtítulo y nota se ajustan al ancho (hasta 2 líneas) para no salirse del recuadro.
-        float subtitleHeight = Subtitle.Length == 0 ? 0 : Math.Min(32f, g.MeasureString(Subtitle, Theme.Small, Width).Height);
+        float subtitleHeight = Subtitle.Length == 0 ? 0 : Math.Min(UiMetrics.ChartCaptionMaxHeight, g.MeasureString(Subtitle, Theme.Small, Width).Height);
         g.DrawString(Subtitle, Theme.Small, muted, new RectangleF(1, 24, Width - 2, 32));
-        float footHeight = Footnote.Length == 0 ? 0 : Math.Min(32f, g.MeasureString(Footnote, Theme.Small, Width).Height);
+        float footHeight = Footnote.Length == 0 ? 0 : Math.Min(UiMetrics.ChartCaptionMaxHeight, g.MeasureString(Footnote, Theme.Small, Width).Height);
 
         if (_series.Length == 0 || _xs.Length == 0)
         {
@@ -163,7 +163,7 @@ internal sealed class BenchmarkChart : Control
 
     private void DrawAxes(Graphics g, RectangleF plot, double[] yTicks, Func<double, float> px, Func<double, float> py, double xMax)
     {
-        using Pen grid = new(Color.FromArgb(230, 234, 238));
+        using Pen grid = new(Theme.Track);
         using Pen axis = new(Theme.BorderStrong);
         using SolidBrush muted = new(Theme.Muted);
         using StringFormat right = new() { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center };
@@ -285,7 +285,7 @@ internal sealed class BenchmarkChart : Control
         if (hit == _lastTip) return;
         _lastTip = hit;
         if (hit is null) _tip.Hide(this);
-        else _tip.Show(hit, this, e.X + 14, e.Y + 14, 4000);
+        else _tip.Show(hit, this, e.X + 14, e.Y + 14, UiMetrics.ChartTipMs);
     }
 
     protected override void OnMouseLeave(EventArgs e)

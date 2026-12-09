@@ -24,6 +24,13 @@ public sealed class Order
     /// </summary>
     public int DispatchTurn { get; internal set; }
 
+    /// <summary>
+    /// Indica si el pedido está físicamente en el buffer de recepción o en el montículo de despacho (también
+    /// si está cancelado y aún no se descarta). Permite resolver el borrado perezoso en O(1). Solo lo
+    /// actualiza el coordinador de despacho.
+    /// </summary>
+    public bool IsQueued { get; internal set; }
+
     /// <summary>Nodo del grafo logístico (un punto de entrega) al que va el pedido; -1 si no se indicó.</summary>
     public int DestinationNodeId { get; }
     private const int InitialCapacity = 4; 
@@ -52,10 +59,11 @@ public sealed class Order
     }
 
     /// <summary>
-    /// Restaura un estado anterior sin validar la transición. De uso exclusivo del Undo,
-    /// que revierte eventos ya ocurridos (por ejemplo, de Assigned a Pending).
+    /// Restaura un estado anterior sin validar la transición. De uso exclusivo del Undo/auditoría,
+    /// que revierte eventos ya ocurridos (por ejemplo, de Assigned a Pending); el resto del código debe usar
+    /// <see cref="ChangeStatus"/>.
     /// </summary>
-    public void RestoreStatus(OrderStatus previous) => Status = previous;
+    internal void RestoreStatus(OrderStatus previous) => Status = previous;
 
     public void AddPackage(Package package)
     {
@@ -69,7 +77,7 @@ public sealed class Order
 
         Packages[PackageCount++] = package;
 
-        if ((int)package.Priority < (int)Priority)
+        if (DispatchOrderKey.RankOf(package.Priority) < DispatchOrderKey.RankOf(Priority))
             Priority = package.Priority;
     }
 

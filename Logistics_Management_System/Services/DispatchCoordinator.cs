@@ -1,3 +1,4 @@
+using Logistics_Management_System.Config;
 using Logistics_Management_System.Algorithms;
 using Logistics_Management_System.DataStructures;
 using Logistics_Management_System.Domain.Entities;
@@ -13,9 +14,6 @@ namespace Logistics_Management_System.Services;
 /// </summary>
 internal sealed class DispatchCoordinator
 {
-    /// <summary>Capacidad del buffer de recepción estático que se usa por omisión.</summary>
-    public const int DefaultReceptionCapacity = 64;
-
     private IReceivingBuffer<Order> _receptionBuffer;
     private ReceptionBufferKind _receptionKind;
     private readonly IPriorityQueue<Order> _dispatchQueue;
@@ -24,12 +22,15 @@ internal sealed class DispatchCoordinator
     private readonly RoutePlanner _planner;
     private readonly AuditTrail _audit;
     private readonly FleetLoadAssigner _loadAssigner = new();
+    private readonly DispatchConfig _config;
+    private readonly BufferMemoryConfig _bufferMemory;
 
     // Pedidos cancelados por Undo que siguen dentro del buffer o del heap (borrado perezoso)
     private int _cancelledPending;
 
     public DispatchCoordinator(IReceivingBuffer<Order> receptionBuffer, IPriorityQueue<Order> dispatchQueue,
-                               Fleet fleet, RoutePlanner planner, AuditTrail audit)
+                               Fleet fleet, RoutePlanner planner, AuditTrail audit,
+                               DispatchConfig? config = null, BufferMemoryConfig? bufferMemory = null)
     {
         ArgumentNullException.ThrowIfNull(receptionBuffer);
         _receptionBuffer = receptionBuffer;
@@ -38,6 +39,12 @@ internal sealed class DispatchCoordinator
         _fleet = fleet;
         _planner = planner;
         _audit = audit;
+        _config = config ?? new DispatchConfig();
+        _bufferMemory = bufferMemory ?? new BufferMemoryConfig();
+
+        Order[] preloaded = receptionBuffer.ToArray();
+        for (int i = 0; i < preloaded.Length; i++)
+            preloaded[i].IsQueued = true;
     }
 
     // ───────────────────────── Estado del buffer y de la cola ─────────────────────────
@@ -84,6 +91,7 @@ internal sealed class DispatchCoordinator
         if (_receptionBuffer.IsFull)
             FlushReceptionBuffer();
         _receptionBuffer.Enqueue(order);
+        order.IsQueued = true;
     }
 
     /// <summary>
@@ -97,13 +105,13 @@ internal sealed class DispatchCoordinator
         while (!_receptionBuffer.IsEmpty)
         {
             Order order = _receptionBuffer.Dequeue();
+            order.IsQueued = false;
             if (order.Status == OrderStatus.Cancelled)
             {
                 _cancelledPending--;
                 continue;
             }
 
-            // Express = 1, por eso sale primero del min-heap
             Requeue(order);
             moved++;
         }
@@ -111,33 +119,31 @@ internal sealed class DispatchCoordinator
     }
 
     /// <summary>Encola en el heap con su prioridad y el número de pedido como desempate FIFO.</summary>
-    public void Requeue(Order order) =>
-        _dispatchQueue.Enqueue(order, (double)order.Priority, order.OrderId);
+    public void Requeue(Order order)
+    {
+        DispatchOrderKey.EnqueueInto(_dispatchQueue, order);
+        order.IsQueued = true;
+    }
+
+    private Order DequeueFromHeap()
+    {
+        Order order = _dispatchQueue.Dequeue();
+        order.IsQueued = false;
+        return order;
+    }
 
     /// <summary>Marca que un pedido pendiente se canceló y sigue dentro del buffer o del heap (borrado perezoso).</summary>
     public void MarkPendingCancelled() => _cancelledPending++;
 
     /// <summary>
     /// Restaura un pedido pendiente cuya cancelación se deshace: si su entrada marcada sigue en el buffer o en
-    /// el heap basta quitar la marca; si ya se había descartado, se reencola con su secuencia original. O(n).
+    /// el heap basta quitar la marca; si ya se había descartado, se reencola con su secuencia original.
+    /// O(1) en el primer caso y O(log n) en el segundo.
     /// </summary>
     public void RestoreCancelledPending(Order order)
     {
-        if (IsQueued(order)) _cancelledPending--;
+        if (order.IsQueued) _cancelledPending--;
         else Requeue(order);
-    }
-
-    /// <summary>Indica si el pedido sigue físicamente dentro del buffer de recepción o del heap. O(n).</summary>
-    private bool IsQueued(Order order)
-    {
-        Order[] buffered = _receptionBuffer.ToArray();
-        for (int i = 0; i < buffered.Length; i++)
-            if (ReferenceEquals(buffered[i], order)) return true;
-
-        Order[] heaped = _dispatchQueue.ToArray();
-        for (int i = 0; i < heaped.Length; i++)
-            if (ReferenceEquals(heaped[i], order)) return true;
-        return false;
     }
 
     private static Order[] LiveOnly(Order[] orders)
@@ -173,8 +179,15 @@ internal sealed class DispatchCoordinator
                 $"No se puede pasar al buffer estático: hay {waiting.Length} pedidos esperando y solo caben " +
                 $"{replacement.Capacity}. Asigne pedidos para vaciar el buffer o conserve el dinámico.");
 
+        // Se desmarca todo el buffer viejo y se vuelve a marcar solo lo que migra
+        Order[] previous = _receptionBuffer.ToArray();
+        for (int i = 0; i < previous.Length; i++)
+            previous[i].IsQueued = false;
         for (int i = 0; i < waiting.Length; i++)
+        {
             replacement.Enqueue(waiting[i]);
+            waiting[i].IsQueued = true;
+        }
 
         // Los cancelados que seguían en el buffer viejo ya no ocupan lugar: se descuentan del borrado perezoso
         _cancelledPending -= _receptionBuffer.Count - waiting.Length;
@@ -202,10 +215,10 @@ internal sealed class DispatchCoordinator
         return sample.EstimatedMemoryBytes;
     }
 
-    private static IReceivingBuffer<Order> CreateBuffer(ReceptionBufferKind kind) =>
+    private IReceivingBuffer<Order> CreateBuffer(ReceptionBufferKind kind) =>
         kind == ReceptionBufferKind.Static
-            ? new CircularArrayBuffer<Order>(DefaultReceptionCapacity)
-            : new LinkedQueueBuffer<Order>();
+            ? new CircularArrayBuffer<Order>(_config.ReceptionCapacity, _bufferMemory)
+            : new LinkedQueueBuffer<Order>(memory: _bufferMemory);
 
     // ───────────────────────── Orden de salida y turnos ─────────────────────────
 
@@ -219,7 +232,7 @@ internal sealed class DispatchCoordinator
     {
         while (!_dispatchQueue.IsEmpty && _dispatchQueue.Peek().Status == OrderStatus.Cancelled)
         {
-            _dispatchQueue.Dequeue();
+            DequeueFromHeap();
             _cancelledPending--;
         }
 
@@ -229,15 +242,11 @@ internal sealed class DispatchCoordinator
         {
             Order candidate = buffered[i];
             if (candidate.Status == OrderStatus.Cancelled) continue;
-            if (best is null || LeavesBefore(candidate, best)) best = candidate;
+            if (best is null || DispatchOrderKey.LeavesBefore(candidate, best)) best = candidate;
             buffered[i] = default!;   // Nulificar referencia huérfana
         }
         return best;
     }
-
-    /// <summary>Misma regla del heap: primero la prioridad (Express antes) y, en empate, el menor número de pedido.</summary>
-    private static bool LeavesBefore(Order a, Order b) =>
-        a.Priority != b.Priority ? (int)a.Priority < (int)b.Priority : a.OrderId < b.OrderId;
 
     /// <summary>
     /// Pedidos vivos de la cola en el orden real de salida. Copia el arreglo del heap (más los pedidos que
@@ -258,7 +267,7 @@ internal sealed class DispatchCoordinator
             ordered[i] = copy.Dequeue();
         return ordered;
 
-        void EnqueueCopy(Order order) => copy.Enqueue(order, (double)order.Priority, order.OrderId);
+        void EnqueueCopy(Order order) => DispatchOrderKey.EnqueueInto(copy, order);
     }
 
     /// <summary>Asigna el turno 1, 2, 3… a los pedidos de la cola en su orden de salida. O(q log q).</summary>
@@ -352,7 +361,7 @@ internal sealed class DispatchCoordinator
 
         while (!_dispatchQueue.IsEmpty)
         {
-            Order candidate = _dispatchQueue.Dequeue();
+            Order candidate = DequeueFromHeap();
             if (candidate.Status == OrderStatus.Cancelled)
             {
                 _cancelledPending--;

@@ -64,7 +64,7 @@ public sealed partial class MainForm
 
     private int[]    _highlightIds    = Array.Empty<int>();
 
-    private readonly System.Windows.Forms.Timer _highlightTimer = new() { Interval = 2000 };
+    private readonly System.Windows.Forms.Timer _highlightTimer = new() { Interval = UiMetrics.RowHighlightMs };
 
     private Label    _lblOrdersEmpty  = null!;
 
@@ -105,12 +105,12 @@ public sealed partial class MainForm
     };
 
     /// <summary>Alto del formulario de registro desplegado (dos filas compactas).</summary>
-    private const int RegisterCardHeight = 180;
+    
 
     private Control BuildDispatchPage()
     {
         Panel page = new();
-        _btnNewShipment = NewButton("+ Nuevo envío", ButtonKind.Outline, 130, 34);
+        _btnNewShipment = NewButton("+ Nuevo envío", ButtonKind.Outline, UiMetrics.NewShipmentButtonWidth, UiMetrics.NewShipmentButtonHeight);
         _btnNewShipment.Margin = Padding.Empty;
         _btnNewShipment.Click += (_, _) => SetRegisterFormVisible(_dispatchBody.RowStyles[1].Height == 0);
         _tips.SetToolTip(_btnNewShipment, "Mostrar u ocultar el formulario para registrar un envío.");
@@ -140,7 +140,7 @@ public sealed partial class MainForm
         _txtSearch = NewTextBox();
         _txtSearch.PlaceholderText = "Buscar guía…";
         _txtSearch.CharacterCasing = CharacterCasing.Upper;
-        _txtSearch.Width = 190;
+        _txtSearch.Width = UiMetrics.SearchBoxWidth;
         _txtSearch.Margin = new Padding(0, 6, 6, 0);
         _txtSearch.AccessibleName = "Buscar guía";
         _txtSearch.Enter += (_, _) => AcceptButton = _btnSearch;
@@ -148,7 +148,7 @@ public sealed partial class MainForm
         _tips.SetToolTip(_txtSearch, "La búsqueda usa el árbol AVL: O(log n).");
         bar.Controls.Add(_txtSearch);
 
-        _btnSearch = NewButton("Buscar", ButtonKind.Outline, 74, 34);
+        _btnSearch = NewButton("Buscar", ButtonKind.Outline, UiMetrics.SearchButtonWidth, UiMetrics.SearchButtonHeight);
         _btnSearch.Margin = new Padding(0, 0, 12, 0);
         _btnSearch.Click += BtnSearch_Click;
         bar.Controls.Add(_btnSearch);
@@ -162,7 +162,7 @@ public sealed partial class MainForm
         _menuFile.Items.Add(export);
         _menuFile.ShowItemToolTips = true;
 
-        _btnFile = NewButton("Archivo ▾", ButtonKind.Outline, 96, 34);
+        _btnFile = NewButton("Archivo ▾", ButtonKind.Outline, UiMetrics.FileButtonWidth, UiMetrics.FileButtonHeight);
         _btnFile.Margin = new Padding(0, 0, 12, 0);
         _btnFile.AccessibleName = "Archivo: importar o exportar pedidos";
         _btnFile.Click += (_, _) => _menuFile.Show(_btnFile, new Point(0, _btnFile.Height));
@@ -176,9 +176,9 @@ public sealed partial class MainForm
     private void SetRegisterFormVisible(bool visible)
     {
         _registerCard.Visible = visible;
-        _dispatchBody.RowStyles[1] = new RowStyle(SizeType.Absolute, visible ? RegisterCardHeight : 0);
+        _dispatchBody.RowStyles[1] = new RowStyle(SizeType.Absolute, visible ? UiMetrics.RegisterCardHeight : 0);
         _btnNewShipment.Text = visible ? "Ocultar formulario" : "+ Nuevo envío";
-        _btnNewShipment.Width = visible ? 150 : 130;
+        _btnNewShipment.Width = visible ? UiMetrics.HideShipmentButtonWidth : UiMetrics.NewShipmentButtonWidth;
         if (visible)
         {
             RefreshDeliveryPointItems();   // los tramos pudieron cerrarse o reabrirse en Rutas
@@ -228,13 +228,13 @@ public sealed partial class MainForm
         grid.Controls.Add(Field("Descripción (opcional)", _txtDescription), 1, 1);
         grid.Controls.Add(ValidatedField("Peso (kg)", _txtWeight), 2, 1);
 
-        _btnRegister = NewButton("Registrar envío", ButtonKind.Primary, 124, 30);
+        _btnRegister = NewButton("Registrar envío", ButtonKind.Primary, UiMetrics.RegisterButtonWidth, UiMetrics.RegisterButtonHeight);
         _btnRegister.Margin = new Padding(0, 0, 8, 0);
         _btnRegister.Click += BtnRegister_Click;
-        _btnClear = NewButton("Limpiar", ButtonKind.Outline, 74, 30);
+        _btnClear = NewButton("Limpiar", ButtonKind.Outline, UiMetrics.FormButtonWidth, UiMetrics.FormButtonHeight);
         _btnClear.Margin = new Padding(0, 0, 8, 0);
         _btnClear.Click += (_, _) => ClearRegistrationForm();
-        _btnHideForm = NewButton("Ocultar", ButtonKind.Outline, 74, 30);
+        _btnHideForm = NewButton("Ocultar", ButtonKind.Outline, UiMetrics.FormButtonWidth, UiMetrics.FormButtonHeight);
         _btnHideForm.Margin = Padding.Empty;
         _btnHideForm.Click += (_, _) => SetRegisterFormVisible(false);
 
@@ -266,13 +266,13 @@ public sealed partial class MainForm
 
         Label error = new()
         {
-            Dock = DockStyle.Top, Height = 17, Font = Theme.Small, ForeColor = Theme.Danger,
+            Dock = DockStyle.Top, Height = UiMetrics.ErrorLabelHeight, Font = Theme.Small, ForeColor = Theme.Danger,
             TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true, AccessibleRole = AccessibleRole.Alert
         };
         Panel frame = new()
         {
             Dock = DockStyle.Top, Padding = new Padding(1), BackColor = Theme.Card, Tag = error,
-            Height = input.PreferredHeight + 2
+            Height = input.PreferredHeight + UiMetrics.InputBorderExtra
         };
         input.Dock = DockStyle.Fill;
         frame.Controls.Add(input);
@@ -282,7 +282,7 @@ public sealed partial class MainForm
         p.Controls.Add(frame);
         p.Controls.Add(new Label
         {
-            Text = caption, Dock = DockStyle.Top, Height = 22, ForeColor = Theme.Ink,
+            Text = caption, Dock = DockStyle.Top, Height = UiMetrics.FieldLabelHeight, ForeColor = Theme.Ink,
             Font = Theme.SmallBold, TextAlign = ContentAlignment.BottomLeft, UseMnemonic = true
         });
         return p;
@@ -341,16 +341,16 @@ public sealed partial class MainForm
         // Tabla: ocupa todo el espacio restante
         _dgvOrders = new DataGridView { Dock = DockStyle.Fill };
         StyleGrid(_dgvOrders);
-        _dgvOrders.RowTemplate.Height = 30;
-        _dgvOrders.Columns.Add(Column("ColOrderId",  "Pedido",     55, right: true, sortable: true, minWidth: 72));
-        _dgvOrders.Columns.Add(Column("ColTurn",     "Turno",      55, right: true, sortable: true, minWidth: 66));
-        _dgvOrders.Columns.Add(Column("ColCustomer", "Cliente",   125, sortable: true));
-        _dgvOrders.Columns.Add(Column("ColTracking", "Guía",      100, font: Theme.Mono));
-        _dgvOrders.Columns.Add(Column("ColWeight",   "Peso (kg)",  90, right: true, sortable: true, minWidth: 90));
-        _dgvOrders.Columns.Add(Column("ColPriority", "Prioridad",  90, sortable: true));
-        _dgvOrders.Columns.Add(Column("ColDestination", "Destino", 100));
-        _dgvOrders.Columns.Add(Column("ColVehicle",  "Vehículo",   85));
-        _dgvOrders.Columns.Add(Column("ColStatus",   "Estado",    100, sortable: true));
+        _dgvOrders.RowTemplate.Height = UiMetrics.OrderRowHeight;
+        _dgvOrders.Columns.Add(Column("ColOrderId",  "Pedido", UiMetrics.OrderIdColumnWeight, right: true, sortable: true, minWidth: UiMetrics.OrderIdColumnMinWidth));
+        _dgvOrders.Columns.Add(Column("ColTurn",     "Turno", UiMetrics.TurnColumnWeight, right: true, sortable: true, minWidth: UiMetrics.TurnColumnMinWidth));
+        _dgvOrders.Columns.Add(Column("ColCustomer", "Cliente", UiMetrics.CustomerColumnWeight, sortable: true));
+        _dgvOrders.Columns.Add(Column("ColTracking", "Guía", UiMetrics.TrackingColumnWeight, font: Theme.Mono));
+        _dgvOrders.Columns.Add(Column("ColWeight",   "Peso (kg)", UiMetrics.WeightColumnWeight, right: true, sortable: true, minWidth: UiMetrics.WeightColumnMinWidth));
+        _dgvOrders.Columns.Add(Column("ColPriority", "Prioridad", UiMetrics.PriorityColumnWeight, sortable: true));
+        _dgvOrders.Columns.Add(Column("ColDestination", "Destino", UiMetrics.DestinationColumnWeight));
+        _dgvOrders.Columns.Add(Column("ColVehicle",  "Vehículo", UiMetrics.VehicleColumnWeight));
+        _dgvOrders.Columns.Add(Column("ColStatus",   "Estado", UiMetrics.StatusColumnWeight, sortable: true));
         _dgvOrders.Columns["ColTurn"]!.HeaderCell.ToolTipText =
             "Posición del pedido pendiente en el orden de salida de la cola (1 = el siguiente).";
         _highlightTimer.Tick += (_, _) => ClearHighlight();
@@ -399,18 +399,18 @@ public sealed partial class MainForm
     {
         TableLayoutPanel strip = new()
         {
-            Dock = DockStyle.Top, ColumnCount = 3, RowCount = 1, Height = 32, Visible = false,
+            Dock = DockStyle.Top, ColumnCount = 3, RowCount = 1, Height = UiMetrics.BannerHeight, Visible = false,
             Margin = new Padding(0, 0, 0, 6), Padding = new Padding(10, 0, 4, 0),
             AccessibleName = "Resultado de la última acción", AccessibleRole = AccessibleRole.Alert
         };
-        strip.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 28));
+        strip.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, UiMetrics.BannerIconWidth));
         strip.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        strip.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 30));
+        strip.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, UiMetrics.BannerCloseWidth));
         strip.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         _resultIcon = new Label
         {
-            Dock = DockStyle.Fill, Font = new Font("Segoe UI Symbol", 11f), TextAlign = ContentAlignment.MiddleLeft,
+            Dock = DockStyle.Fill, Font = Theme.BannerIcon, TextAlign = ContentAlignment.MiddleLeft,
             Margin = Padding.Empty
         };
         _resultText = new Label
@@ -421,8 +421,8 @@ public sealed partial class MainForm
 
         Button close = new()
         {
-            Text = "✕", Size = new Size(24, 24), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand,
-            Font = new Font("Segoe UI Symbol", 9f), Anchor = AnchorStyles.None, Margin = Padding.Empty,
+            Text = "✕", Size = new Size(UiMetrics.BannerCloseButtonSize, UiMetrics.BannerCloseButtonSize), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand,
+            Font = Theme.BannerClose, Anchor = AnchorStyles.None, Margin = Padding.Empty,
             UseVisualStyleBackColor = false, AccessibleName = "Cerrar el mensaje de resultado"
         };
         close.FlatAppearance.BorderSize = 0;
@@ -467,7 +467,7 @@ public sealed partial class MainForm
             flow.Controls.Add(b);
         }
 
-        Panel gap = new() { Size = new Size(1, 22), BackColor = Theme.Line, Margin = new Padding(8, 3, 14, 3) };
+        Panel gap = new() { Size = new Size(1, UiMetrics.FilterSeparatorHeight), BackColor = Theme.Line, Margin = new Padding(8, 3, 14, 3) };
         flow.Controls.Add(gap);
 
         ShipmentPriority[] priorities = { ShipmentPriority.Express, ShipmentPriority.Standard };
@@ -509,7 +509,7 @@ public sealed partial class MainForm
     {
         TableLayoutPanel bar = new()
         {
-            Dock = DockStyle.Top, ColumnCount = 0, RowCount = 1, Height = 38, Margin = new Padding(0, 0, 0, 6)
+            Dock = DockStyle.Top, ColumnCount = 0, RowCount = 1, Height = UiMetrics.ActionBarHeight, Margin = new Padding(0, 0, 0, 6)
         };
         bar.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         void Add(Control c, SizeType type, float width)
@@ -520,10 +520,10 @@ public sealed partial class MainForm
         }
 
         // Grupo 1: la cola
-        _btnAssign = NewButton("Asignar siguiente", ButtonKind.Primary, 132, 32);
+        _btnAssign = NewButton("Asignar siguiente", ButtonKind.Primary, UiMetrics.AssignButtonWidth, UiMetrics.ActionButtonHeight);
         _btnAssign.Anchor = AnchorStyles.Left;
         _btnAssign.Click += BtnAssign_Click;
-        Add(_btnAssign, SizeType.Absolute, 138);
+        Add(_btnAssign, SizeType.Absolute, UiMetrics.AssignSlotWidth);
 
         _lblNext = new Label
         {
@@ -539,7 +539,7 @@ public sealed partial class MainForm
         {
             Text = "Vehículo", AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft,
             ForeColor = Theme.Ink, Font = Theme.SmallBold, Margin = Padding.Empty
-        }, SizeType.Absolute, 58);
+        }, SizeType.Absolute, UiMetrics.VehicleCaptionWidth);
         _cmbVehicle = NewCombo();
         for (int i = 0; i < _service.Fleet.Count; i++)
             _cmbVehicle.Items.Add(_service.Fleet[i].VehicleId);
@@ -547,43 +547,43 @@ public sealed partial class MainForm
         _cmbVehicle.AccessibleName = "Vehículo";
         _cmbVehicle.Anchor = AnchorStyles.Left | AnchorStyles.Right;
         _cmbVehicle.Margin = new Padding(0, 0, 6, 0);
-        _cmbVehicle.DropDownWidth = 230;
+        _cmbVehicle.DropDownWidth = UiMetrics.VehicleDropDownWidth;
         _cmbVehicle.SelectedIndexChanged += (_, _) => { if (!_refreshingVehicleCombo) UpdateDepartButton(); };
-        Add(_cmbVehicle, SizeType.Absolute, 98);
+        Add(_cmbVehicle, SizeType.Absolute, UiMetrics.VehicleComboWidth);
 
         _lblVehicleLoad = new Label
         {
             AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft,
             ForeColor = Theme.Muted, Font = Theme.Small, Margin = Padding.Empty
         };
-        Add(_lblVehicleLoad, SizeType.Absolute, 84);
+        Add(_lblVehicleLoad, SizeType.Absolute, UiMetrics.VehicleLoadWidth);
 
-        _btnDepart = NewButton("Salida", ButtonKind.Outline, 70, 32);
+        _btnDepart = NewButton("Salida", ButtonKind.Outline, UiMetrics.DepartButtonWidth, UiMetrics.ActionButtonHeight);
         _btnDepart.Anchor = AnchorStyles.Left;
         _btnDepart.AccessibleName = "Salida del vehículo";
         _btnDepart.Click += BtnDepart_Click;
-        Add(_btnDepart, SizeType.Absolute, 76);
+        Add(_btnDepart, SizeType.Absolute, UiMetrics.DepartSlotWidth);
         Add(NewBarSeparator(), SizeType.AutoSize, 0);
 
         // Grupo 3: el pedido seleccionado
-        _btnDeliver = NewButton("Entregar", ButtonKind.Outline, 80, 32);
+        _btnDeliver = NewButton("Entregar", ButtonKind.Outline, UiMetrics.DeliverButtonWidth, UiMetrics.ActionButtonHeight);
         _btnDeliver.Anchor = AnchorStyles.Left;
         _btnDeliver.AccessibleName = "Confirmar entrega";
         _btnDeliver.Click += BtnDeliver_Click;
-        Add(_btnDeliver, SizeType.Absolute, 86);
-        _btnCancelOrder = NewButton("Cancelar", ButtonKind.Outline, 76, 32);
+        Add(_btnDeliver, SizeType.Absolute, UiMetrics.DeliverSlotWidth);
+        _btnCancelOrder = NewButton("Cancelar", ButtonKind.Outline, UiMetrics.CancelButtonWidth, UiMetrics.ActionButtonHeight);
         _btnCancelOrder.Anchor = AnchorStyles.Left;
         _btnCancelOrder.AccessibleName = "Cancelar pedido";
         _btnCancelOrder.Click += BtnCancelOrder_Click;
-        Add(_btnCancelOrder, SizeType.Absolute, 82);
+        Add(_btnCancelOrder, SizeType.Absolute, UiMetrics.CancelSlotWidth);
         Add(NewBarSeparator(), SizeType.AutoSize, 0);
 
         // Aparte: deshacer
-        _btnUndo = NewButton("Deshacer", ButtonKind.Outline, 80, 32);
+        _btnUndo = NewButton("Deshacer", ButtonKind.Outline, UiMetrics.UndoButtonWidth, UiMetrics.ActionButtonHeight);
         _btnUndo.Anchor = AnchorStyles.Left;
         _btnUndo.Margin = Padding.Empty;
         _btnUndo.Click += BtnUndo_Click;
-        Add(_btnUndo, SizeType.Absolute, 82);
+        Add(_btnUndo, SizeType.Absolute, UiMetrics.UndoSlotWidth);
 
         HookDisabledTips(bar);
         return bar;
@@ -592,7 +592,7 @@ public sealed partial class MainForm
     /// <summary>Separador vertical entre los grupos de una barra de acciones.</summary>
     private static Control NewBarSeparator() => new Panel
     {
-        Size = new Size(1, 24), BackColor = Theme.Line, Margin = new Padding(4, 7, 10, 7), Anchor = AnchorStyles.None
+        Size = new Size(1, UiMetrics.ActionSeparatorHeight), BackColor = Theme.Line, Margin = new Padding(4, 7, 10, 7), Anchor = AnchorStyles.None
     };
 
     /// <summary>
@@ -610,7 +610,7 @@ public sealed partial class MainForm
                 if (!ReferenceEquals(lastTipped, child))
                 {
                     lastTipped = child;
-                    _tips.Show(_tips.GetToolTip(child), container, child.Left, child.Bottom + 2, 4000);
+                    _tips.Show(_tips.GetToolTip(child), container, child.Left, child.Bottom + 2, UiMetrics.DisabledTipMs);
                 }
             }
             else if (lastTipped is not null)

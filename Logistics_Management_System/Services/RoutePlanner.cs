@@ -1,3 +1,4 @@
+using Logistics_Management_System.Config;
 using Logistics_Management_System.Algorithms;
 using Logistics_Management_System.DataStructures;
 using Logistics_Management_System.Domain.Entities;
@@ -13,14 +14,7 @@ namespace Logistics_Management_System.Services;
 /// </summary>
 internal sealed class RoutePlanner
 {
-    /// <summary>Nodo de la red de ejemplo desde donde salen los vehículos (Centro Norte, centro de distribución).</summary>
-    public const int DepotNodeId = 0;
-
-    /// <summary>
-    /// Velocidad media constante con la que se estima el tiempo de una hoja de ruta, en km/h.
-    /// Es una simplificación: no considera tráfico, paradas ni descarga.
-    /// </summary>
-    public const double AverageSpeedKmh = 40;
+    private readonly RoutingConfig _config;
 
     private readonly IGraph _graph;
     private readonly Fleet _fleet;
@@ -32,62 +26,43 @@ internal sealed class RoutePlanner
     private RoadSegment?[] _closedRoads = new RoadSegment?[4];
     private int _closedRoadCount;
 
-    public RoutePlanner(IGraph graph, Fleet fleet, AuditTrail audit)
+    public RoutePlanner(IGraph graph, Fleet fleet, AuditTrail audit, RoutingConfig? config = null)
     {
         ArgumentNullException.ThrowIfNull(graph);
         _graph = graph;
         _fleet = fleet;
         _audit = audit;
+        _config = config ?? new RoutingConfig();
         _dijkstra = new DijkstraRouter(graph);
         _reconstructor = new RecursivePathReconstructor(graph);
     }
 
+    /// <summary>Nodo desde donde salen los vehículos.</summary>
+    public int DepotNodeId => _config.DepotNodeId;
+
+    /// <summary>Velocidad media con la que se estima el tiempo de viaje, en km/h.</summary>
+    public double AverageSpeedKmh => _config.AverageSpeedKmh;
+
     /// <summary>
-    /// Construye la red de ejemplo: 11 nodos (centros, almacenes y 7 puntos de entrega) y 16 tramos
-    /// (pesos en km): 15 de doble sentido y una calle de un solo sentido (Almacén Oeste → Punto F), es decir 31 aristas
-    /// en las listas de adyacencia. El nodo 0 (<see cref="DepotNodeId"/>) es la salida de los vehículos.
-    /// El nodo 10 (Punto H) no tiene ninguna arista: es inalcanzable y sirve para demostrar
-    /// el caso de grafo no conexo.
+    /// Construye la red descrita en la configuración (por omisión, la red de ejemplo de
+    /// <see cref="NetworkConfig"/>). Complejidad: O(V + E).
     /// </summary>
-    public static WeightedGraph BuildSampleNetwork()
+    public static WeightedGraph BuildSampleNetwork(NetworkConfig? network = null)
     {
-        WeightedGraph graph = new(11);
+        network ??= new NetworkConfig();
+        WeightedGraph graph = new(network.Nodes.Length);
 
-        graph.AddNode(new LogisticsNode(0,  "Centro Norte",  LogisticsNodeType.DistributionCenter, "25000"));
-        graph.AddNode(new LogisticsNode(1,  "Almacén Este",  LogisticsNodeType.Warehouse,          "25100"));
-        graph.AddNode(new LogisticsNode(2,  "Centro Sur",    LogisticsNodeType.DistributionCenter, "25200"));
-        graph.AddNode(new LogisticsNode(3,  "Punto A",       LogisticsNodeType.DeliveryPoint,      "25700"));
-        graph.AddNode(new LogisticsNode(4,  "Punto B",       LogisticsNodeType.DeliveryPoint,      "25710"));
-        graph.AddNode(new LogisticsNode(5,  "Almacén Oeste", LogisticsNodeType.Warehouse,          "25300"));
-        graph.AddNode(new LogisticsNode(6,  "Punto C",       LogisticsNodeType.DeliveryPoint,      "25720"));
-        graph.AddNode(new LogisticsNode(7,  "Punto D",       LogisticsNodeType.DeliveryPoint,      "25730"));
-        graph.AddNode(new LogisticsNode(8,  "Punto E",       LogisticsNodeType.DeliveryPoint,      "25740"));
-        graph.AddNode(new LogisticsNode(9,  "Punto F",       LogisticsNodeType.DeliveryPoint,      "25750"));
-        graph.AddNode(new LogisticsNode(10, "Punto H",       LogisticsNodeType.DeliveryPoint,      "25799"));
+        for (int i = 0; i < network.Nodes.Length; i++)
+        {
+            NodeConfig node = network.Nodes[i];
+            graph.AddNode(new LogisticsNode(i, node.Name, node.Type, node.PostalCode));
+        }
 
-        // Capas de izquierda a derecha: centros -> almacenes -> puntos de entrega.
-        // Los tramos son bidireccionales (doble sentido) salvo la calle Almacén Oeste -> Punto F, de un solo sentido.
-        graph.AddEdge(0, 1, 10);
-        graph.AddEdge(0, 2, 20);
-        graph.AddEdge(2, 5, 12);
-        graph.AddEdge(1, 5,  9);
-
-        graph.AddEdge(1, 3,  5);
-        graph.AddEdge(1, 4, 12);
-        graph.AddEdge(1, 7, 15);
-        graph.AddEdge(5, 7, 10);
-        graph.AddEdge(5, 6,  8);
-        graph.AddEdge(5, 8, 11);
-        graph.AddEdge(5, 9, 13, bidirectional: false);   // única calle de un sentido: Almacén Oeste -> Punto F
-
-        graph.AddEdge(3, 4,  8);
-        graph.AddEdge(4, 7,  4);
-        graph.AddEdge(7, 6,  5);
-        graph.AddEdge(8, 9,  4);
-
-        graph.AddEdge(6, 8,  6);
-
-        // El Punto H (nodo 10) no tiene ninguna arista: ningún camino lo une con la red.
+        for (int i = 0; i < network.Roads.Length; i++)
+        {
+            RoadConfig road = network.Roads[i];
+            graph.AddEdge(road.From, road.To, road.DistanceKm, road.Bidirectional);
+        }
 
         return graph;
     }
@@ -503,7 +478,7 @@ internal sealed class RoutePlanner
     /// Tiempo estimado de viaje en minutos, redondeado, a la velocidad constante <see cref="AverageSpeedKmh"/>.
     /// Complejidad: O(1).
     /// </summary>
-    public static int EstimateTravelMinutes(double distanceKm) =>
+    public int EstimateTravelMinutes(double distanceKm) =>
         (int)Math.Round(distanceKm / AverageSpeedKmh * 60, MidpointRounding.AwayFromZero);
 
     // ───────────────────────── Utilidades de arreglos ─────────────────────────

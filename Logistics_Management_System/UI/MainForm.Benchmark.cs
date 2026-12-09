@@ -27,7 +27,7 @@ public sealed partial class MainForm
     private Control BuildBenchmarkPage()
     {
         Panel page = new();
-        TableLayoutPanel body = NewPageBody(new RowStyle(SizeType.Absolute, 60), new RowStyle(SizeType.Percent, 100));
+        TableLayoutPanel body = NewPageBody(new RowStyle(SizeType.Absolute, UiMetrics.BenchmarkRunRowHeight), new RowStyle(SizeType.Percent, 100));
         body.Controls.Add(NewPageHeader("Rendimiento", "Mida cuánto tardan los algoritmos con volúmenes grandes de datos."), 0, 0);
         body.Controls.Add(BuildBenchmarkRunCard(), 0, 1);
         body.Controls.Add(BuildBenchmarkResultsCard(), 0, 2);
@@ -40,12 +40,12 @@ public sealed partial class MainForm
     {
         Card run = new() { Dock = DockStyle.Fill, Padding = new Padding(18, 10, 18, 10) };
         TableLayoutPanel t = new() { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Margin = Padding.Empty };
-        t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 206));
+        t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, UiMetrics.BenchmarkRunColumnWidth));
         t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         t.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         t.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        _btnRunBenchmark = NewButton("Ejecutar pruebas", ButtonKind.Primary, 190, 38);
+        _btnRunBenchmark = NewButton("Ejecutar pruebas", ButtonKind.Primary, UiMetrics.RunButtonWidth, UiMetrics.RunButtonHeight);
         _btnRunBenchmark.Margin = Padding.Empty;
         _btnRunBenchmark.Anchor = AnchorStyles.Left;
         _btnRunBenchmark.Click += BtnRunBenchmark_Click;
@@ -54,10 +54,10 @@ public sealed partial class MainForm
         TableLayoutPanel status = new() { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = Padding.Empty };
         status.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         status.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        status.RowStyles.Add(new RowStyle(SizeType.Absolute, 8));
+        status.RowStyles.Add(new RowStyle(SizeType.Absolute, UiMetrics.ProgressHeight));
         _lblBenchStatus = new Label
         {
-            Text = "Listo para ejecutar: con 10 000, 50 000 y 100 000 paquetes mide QuickSort (peso, código postal y prioridad), " +
+            Text = $"Listo para ejecutar: con {SizesText()} paquetes mide QuickSort (peso, código postal y prioridad), la cola de prioridad, " +
                    "el árbol AVL contra la búsqueda secuencial, las comparaciones y la memoria asignada.",
             ForeColor = Theme.Muted, Font = Theme.Body, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft
         };
@@ -89,17 +89,17 @@ public sealed partial class MainForm
         Card results = new() { Dock = DockStyle.Fill, Margin = Padding.Empty };
         TableLayoutPanel rt = new() { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = Padding.Empty };
         rt.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        rt.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
+        rt.RowStyles.Add(new RowStyle(SizeType.Absolute, UiMetrics.ResultsHeaderHeight));
         rt.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         // Encabezado: título y selector de vista
         TableLayoutPanel head = new() { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Margin = Padding.Empty };
         head.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        head.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 84));
-        head.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 96));
+        head.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, UiMetrics.TableToggleWidth));
+        head.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, UiMetrics.ChartsToggleWidth));
         head.Controls.Add(NewCardTitle("Resultados"), 0, 0);
-        _btnViewCharts = NewButton("Gráficas", ButtonKind.Outline, 96, 28);
-        _btnViewTable  = NewButton("Tabla", ButtonKind.Outline, 84, 28);
+        _btnViewCharts = NewButton("Gráficas", ButtonKind.Outline, UiMetrics.ChartsToggleWidth, UiMetrics.ToggleHeight);
+        _btnViewTable  = NewButton("Tabla", ButtonKind.Outline, UiMetrics.TableToggleWidth, UiMetrics.ToggleHeight);
         foreach (Button b in new[] { _btnViewTable, _btnViewCharts })
         {
             b.Margin = Padding.Empty;
@@ -114,13 +114,13 @@ public sealed partial class MainForm
         // Vista de tabla
         _dgvBenchmarks = new DataGridView { Dock = DockStyle.Fill };
         StyleGrid(_dgvBenchmarks);
-        _dgvBenchmarks.Columns.Add(Column("ColTest",       "Prueba",             230));
-        _dgvBenchmarks.Columns.Add(Column("ColRecords",    "Registros",           90, right: true));
-        _dgvBenchmarks.Columns.Add(Column("ColWall",       "Tiempo real (ms)",   120, right: true));
-        _dgvBenchmarks.Columns.Add(Column("ColCpu",        "Tiempo de CPU (ms)", 120, right: true));
-        _dgvBenchmarks.Columns.Add(Column("ColComparisons", "Comparaciones",     120, right: true));
-        _dgvBenchmarks.Columns.Add(Column("ColBytes",      "Bytes asignados",    120, right: true));
-        _dgvBenchmarks.Columns.Add(Column("ColThroughput", "Registros por ms",   120, right: true));
+        _dgvBenchmarks.Columns.Add(Column("ColTest",       "Prueba", UiMetrics.BenchTestColumnWeight));
+        _dgvBenchmarks.Columns.Add(Column("ColRecords",    "Registros", UiMetrics.BenchRecordsColumnWeight, right: true));
+        _dgvBenchmarks.Columns.Add(Column("ColComparisons", "Comparaciones", UiMetrics.BenchMetricColumnWeight, right: true));
+        _dgvBenchmarks.Columns.Add(Column("ColBytes",      "Bytes asignados", UiMetrics.BenchMetricColumnWeight, right: true));
+        _dgvBenchmarks.Columns.Add(Column("ColWall",       "Tiempo real (ms)", UiMetrics.BenchMetricColumnWeight, right: true));
+        _dgvBenchmarks.Columns.Add(Column("ColCpu",        "Tiempo de CPU (ms)", UiMetrics.BenchMetricColumnWeight, right: true));
+        _dgvBenchmarks.Columns.Add(Column("ColThroughput", "Registros por ms", UiMetrics.BenchMetricColumnWeight, right: true));
         _lblBenchEmpty = AttachEmptyState(_dgvBenchmarks, "Sin resultados todavía.\r\nPresione Ejecutar pruebas para generarlos.");
         _tableView = _dgvBenchmarks;
 
@@ -136,13 +136,13 @@ public sealed partial class MainForm
             Dock = DockStyle.Fill, Margin = new Padding(0, 4, 10, 8),
             ChartTitle = "QuickSort por peso",
             Subtitle = "Tiempo en ms; curva teórica n·log₂n ajustada.",
-            Footnote = "Escala lineal. Mediana de 3 mediciones."
+            Footnote = $"Escala lineal. Mediana de {_config.Benchmark.Repetitions} mediciones."
         };
         _chartSearch = new BenchmarkChart
         {
             Dock = DockStyle.Fill, Margin = new Padding(10, 4, 0, 8),
             ChartTitle = "Búsqueda: AVL vs. secuencial",
-            Subtitle = "Tiempo en ms para recuperar 500 guías.",
+            Subtitle = $"Tiempo en ms para recuperar {_config.Benchmark.SearchKeysPerSize} guías.",
             Footnote = "Escala logarítmica (cada marca vale 10 veces la anterior).",
             LogScale = true
         };
@@ -151,7 +151,7 @@ public sealed partial class MainForm
             Dock = DockStyle.Fill, Margin = new Padding(0, 4, 10, 8),
             ChartTitle = "Comparaciones vs. teoría",
             Subtitle = "QuickSort ~ n·log₂n, AVL ~ log₂n, secuencial ~ n.",
-            Footnote = "Escala logarítmica; búsquedas: total de 500 guías.",
+            Footnote = $"Escala logarítmica; búsquedas: total de {_config.Benchmark.SearchKeysPerSize} guías.",
             YUnit = "comparaciones", LogScale = true
         };
         _chartBytes = new BenchmarkChart
@@ -185,7 +185,7 @@ public sealed partial class MainForm
         charts.SetColumnSpan(_chartBytes, 3);
         charts.Controls.Add(_chartCriteria, 3, 1);
         charts.SetColumnSpan(_chartCriteria, 3);
-        Panel chartsScroll = new() { Dock = DockStyle.Fill, AutoScroll = true, AutoScrollMinSize = new Size(840, 520) };
+        Panel chartsScroll = new() { Dock = DockStyle.Fill, AutoScroll = true, AutoScrollMinSize = new Size(UiMetrics.ChartsMinWidth, UiMetrics.ChartsMinHeight) };
         chartsScroll.Controls.Add(charts);
         _chartsView = chartsScroll;
 
@@ -196,6 +196,16 @@ public sealed partial class MainForm
 
         results.Controls.Add(rt);
         return results;
+    }
+
+    /// <summary>Tamaños del banco de pruebas en texto: «a, b y c».</summary>
+    private string SizesText()
+    {
+        int[] sizes = _config.Benchmark.Sizes;
+        string text = Count(sizes[0]);
+        for (int i = 1; i < sizes.Length; i++)
+            text += (i == sizes.Length - 1 ? " y " : ", ") + Count(sizes[i]);
+        return text;
     }
 
     /// <summary>
@@ -215,7 +225,7 @@ public sealed partial class MainForm
     {
         b.BackColor = active ? Theme.Rail : Theme.Card;
         b.ForeColor = active ? Color.White : Theme.Ink;
-        b.FlatAppearance.MouseOverBackColor = active ? Theme.RailHover : Color.FromArgb(236, 241, 246);
+        b.FlatAppearance.MouseOverBackColor = active ? Theme.RailHover : Theme.ButtonHover;
         b.FlatAppearance.MouseDownBackColor = b.FlatAppearance.MouseOverBackColor;
         b.AccessibleDescription = active ? "Vista activa" : string.Empty;
     }
@@ -231,13 +241,11 @@ public sealed partial class MainForm
 
         try
         {
-            (BenchmarkResult[] sorting, BenchmarkResult[] searching) = await Task.Run(() =>
+            BenchmarkResult[] all = await Task.Run(() =>
             {
-                PerformanceBenchmarkRunner runner = new();
-                return (runner.RunAll(), runner.RunSearchComparison());
+                PerformanceBenchmarkRunner runner = new(_config);
+                return Concat(Concat(runner.RunAll(), runner.RunSearchComparison()), runner.RunPriorityQueue());
             });
-
-            BenchmarkResult[] all = Concat(sorting, searching);
             FillBenchmarkGrid(all);
             FillBenchmarkCharts(all);
             SetResultsView(charts: true);
@@ -285,9 +293,9 @@ public sealed partial class MainForm
             foreach (BenchmarkResult r in results)
             {
                 double throughput = r.RecordCount / (r.WallClockMs > 0 ? r.WallClockMs : 1);
-                _dgvBenchmarks.Rows.Add(r.TestName, $"{r.RecordCount:N0}", $"{r.WallClockMs:F2}",
-                                        $"{r.CpuTimeMs:F2}", r.Comparisons is long c ? $"{c:N0}" : "—",
-                                        $"{r.AllocatedBytes:N0}", $"{throughput:F0}");
+                _dgvBenchmarks.Rows.Add(r.TestName, $"{r.RecordCount:N0}",
+                                        r.Comparisons is long c ? $"{c:N0}" : "—", $"{r.AllocatedBytes:N0}",
+                                        $"{r.WallClockMs:F2}", $"{r.CpuTimeMs:F2}", $"{throughput:F0}");
             }
             _lblBenchEmpty.Visible = results.Length == 0;
         }
@@ -309,7 +317,7 @@ public sealed partial class MainForm
         _chartSort.SetData(sizes, new[]
         {
             new ChartSeries { Name = "Tiempo real",  Color = Theme.Primary, Values = sortWall, Marker = 0 },
-            new ChartSeries { Name = "Tiempo de CPU", Color = Color.FromArgb(176, 112, 0), Values = sortCpu, Marker = 1 },
+            new ChartSeries { Name = "Tiempo de CPU", Color = Theme.SeriesAmber, Values = sortCpu, Marker = 1 },
             new ChartSeries
             {
                 Name = "O(n log n)", Color = Theme.Muted, Dashed = true, Marker = -1,
@@ -324,7 +332,7 @@ public sealed partial class MainForm
             _chartSearch.SetData(sizes, new[]
             {
                 new ChartSeries { Name = "ABB", Color = Theme.Primary, Values = abb, Marker = 0 },
-                new ChartSeries { Name = "Secuencial", Color = Color.FromArgb(176, 112, 0), Values = seq, Marker = 1 },
+                new ChartSeries { Name = "Secuencial", Color = Theme.SeriesAmber, Values = seq, Marker = 1 },
                 new ChartSeries
                 {
                     Name = "O(log n)", Color = Theme.Primary, Dashed = true, Marker = -1,
@@ -332,7 +340,7 @@ public sealed partial class MainForm
                 },
                 new ChartSeries
                 {
-                    Name = "O(n)", Color = Color.FromArgb(176, 112, 0), Dashed = true, Marker = -1,
+                    Name = "O(n)", Color = Theme.SeriesAmber, Dashed = true, Marker = -1,
                     Values = FitTheory(sizes, seq, n => n)
                 }
             });
@@ -351,8 +359,8 @@ public sealed partial class MainForm
         double[] seq = ValuesOf(results, SequentialSearchTestName, Metric.Comparisons);
         if (qs.Length != sizes.Length || abb.Length != sizes.Length || seq.Length != sizes.Length) return;
 
-        Color amber = Color.FromArgb(176, 112, 0);
-        Color teal  = Color.FromArgb(0, 128, 96);
+        Color amber = Theme.SeriesAmber;
+        Color teal  = Theme.SeriesTeal;
         _chartComparisons.SetData(sizes, new[]
         {
             new ChartSeries { Name = "QuickSort", Color = Theme.Primary, Values = qs, Marker = 0 },
@@ -380,8 +388,8 @@ public sealed partial class MainForm
         _chartBytes.SetData(sizes, new[]
         {
             new ChartSeries { Name = "AVL: insertar + buscar", Color = Theme.Primary, Values = ins, Marker = 0 },
-            new ChartSeries { Name = "QuickSort", Color = Color.FromArgb(176, 112, 0), Values = qs, Marker = 1 },
-            new ChartSeries { Name = "Búsqueda AVL", Color = Color.FromArgb(0, 128, 96), Values = abb, Marker = 2 },
+            new ChartSeries { Name = "QuickSort", Color = Theme.SeriesAmber, Values = qs, Marker = 1 },
+            new ChartSeries { Name = "Búsqueda AVL", Color = Theme.SeriesTeal, Values = abb, Marker = 2 },
             new ChartSeries { Name = "Búsqueda secuencial", Color = Theme.Muted, Values = seq, Marker = 3 }
         });
     }
@@ -397,8 +405,8 @@ public sealed partial class MainForm
         _chartCriteria.SetData(sizes, new[]
         {
             new ChartSeries { Name = "Peso", Color = Theme.Primary, Values = weight, Marker = 0 },
-            new ChartSeries { Name = "Código postal", Color = Color.FromArgb(176, 112, 0), Values = postal, Marker = 1 },
-            new ChartSeries { Name = "Prioridad", Color = Color.FromArgb(0, 128, 96), Values = priority, Marker = 2 }
+            new ChartSeries { Name = "Código postal", Color = Theme.SeriesAmber, Values = postal, Marker = 1 },
+            new ChartSeries { Name = "Prioridad", Color = Theme.SeriesTeal, Values = priority, Marker = 2 }
         });
     }
 
