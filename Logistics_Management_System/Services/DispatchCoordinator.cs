@@ -22,7 +22,8 @@ internal sealed class DispatchCoordinator
         public required IPriorityQueue<Order> Heap;
     }
 
-    private readonly OriginQueue[] _origins;
+    private OriginQueue[] _origins;
+    private int _originCount;
     private ReceptionBufferKind _receptionKind;
 
     private readonly Fleet _fleet;
@@ -53,6 +54,7 @@ internal sealed class DispatchCoordinator
 
         int[] ids = originNodeIds ?? new[] { planner.DepotNodeId };
         _origins = new OriginQueue[ids.Length];
+        _originCount = ids.Length;
         for (int i = 0; i < ids.Length; i++)
             _origins[i] = new OriginQueue
             {
@@ -66,17 +68,41 @@ internal sealed class DispatchCoordinator
             preloaded[i].IsQueued = true;
     }
 
+    /// <summary>
+    /// Da de alta un nuevo centro de distribución como origen, con su propio buffer de recepción (del tipo en
+    /// uso) y su propio montículo. El arreglo de orígenes crece por duplicación. O(1) amortizado.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Si el nodo ya es un origen.</exception>
+    public void AddOrigin(int nodeId)
+    {
+        if (IsOrigin(nodeId))
+            throw new InvalidOperationException($"El nodo {nodeId} ya es un centro de distribución.");
+
+        if (_originCount == _origins.Length)
+        {
+            OriginQueue[] bigger = new OriginQueue[_origins.Length == 0 ? 1 : _origins.Length * 2];
+            for (int i = 0; i < _originCount; i++) bigger[i] = _origins[i];
+            _origins = bigger;
+        }
+        _origins[_originCount++] = new OriginQueue
+        {
+            NodeId = nodeId,
+            Buffer = CreateBuffer(_receptionKind),
+            Heap = new MinHeapPriorityQueue<Order>(_config.InitialHeapCapacity)
+        };
+    }
+
     /// <summary>Indica si el nodo es un origen desde el que se despacha. O(o).</summary>
     public bool IsOrigin(int nodeId)
     {
-        for (int i = 0; i < _origins.Length; i++)
+        for (int i = 0; i < _originCount; i++)
             if (_origins[i].NodeId == nodeId) return true;
         return false;
     }
 
     private OriginQueue QueueOf(int nodeId)
     {
-        for (int i = 0; i < _origins.Length; i++)
+        for (int i = 0; i < _originCount; i++)
             if (_origins[i].NodeId == nodeId) return _origins[i];
         throw new ArgumentException($"El nodo {nodeId} no es un centro de distribución.", nameof(nodeId));
     }
@@ -87,7 +113,7 @@ internal sealed class DispatchCoordinator
         get
         {
             int total = -_stale;
-            for (int i = 0; i < _origins.Length; i++)
+            for (int i = 0; i < _originCount; i++)
                 total += _origins[i].Buffer.Count + _origins[i].Heap.Count;
             return total;
         }
@@ -99,7 +125,7 @@ internal sealed class DispatchCoordinator
         get
         {
             int total = 0;
-            for (int i = 0; i < _origins.Length; i++) total += _origins[i].Buffer.Count;
+            for (int i = 0; i < _originCount; i++) total += _origins[i].Buffer.Count;
             return total;
         }
     }
@@ -113,7 +139,7 @@ internal sealed class DispatchCoordinator
         get
         {
             long total = 0;
-            for (int i = 0; i < _origins.Length; i++) total += _origins[i].Buffer.EstimatedMemoryBytes;
+            for (int i = 0; i < _originCount; i++) total += _origins[i].Buffer.EstimatedMemoryBytes;
             return total;
         }
     }
@@ -126,7 +152,7 @@ internal sealed class DispatchCoordinator
     {
         Order[] all = new Order[ReceptionBufferCount];
         int count = 0;
-        for (int o = 0; o < _origins.Length; o++)
+        for (int o = 0; o < _originCount; o++)
         {
             Order[] items = LiveOnly(_origins[o].Buffer.ToArray());
             for (int i = 0; i < items.Length; i++)
@@ -166,7 +192,7 @@ internal sealed class DispatchCoordinator
     public int FlushReceptionBuffer()
     {
         int moved = 0;
-        for (int i = 0; i < _origins.Length; i++) moved += Flush(_origins[i]);
+        for (int i = 0; i < _originCount; i++) moved += Flush(_origins[i]);
         return moved;
     }
 
@@ -231,7 +257,7 @@ internal sealed class DispatchCoordinator
         if (kind == _receptionKind)
             return new BufferSwitchResult(true, 0, "Ese buffer ya está en uso.");
 
-        for (int o = 0; o < _origins.Length; o++)
+        for (int o = 0; o < _originCount; o++)
         {
             int waiting = LiveOnly(_origins[o].Buffer.ToArray()).Length;
             int capacity = CreateBuffer(kind).Capacity;
@@ -242,7 +268,7 @@ internal sealed class DispatchCoordinator
         }
 
         int moved = 0;
-        for (int o = 0; o < _origins.Length; o++)
+        for (int o = 0; o < _originCount; o++)
         {
             Order[] previous = _origins[o].Buffer.ToArray();
             Order[] waiting = LiveOnly(previous);
@@ -272,7 +298,7 @@ internal sealed class DispatchCoordinator
             return ReceptionBufferMemoryBytes;
 
         long total = 0;
-        for (int o = 0; o < _origins.Length; o++)
+        for (int o = 0; o < _originCount; o++)
         {
             Order[] waiting = LiveOnly(_origins[o].Buffer.ToArray());
             IReceivingBuffer<Order> sample = CreateBuffer(kind);
@@ -295,7 +321,7 @@ internal sealed class DispatchCoordinator
     public Order[] GetDispatchOrder(int? originNodeId = null)
     {
         MinHeapPriorityQueue<Order> copy = new(Math.Max(1, _config.InitialHeapCapacity));
-        for (int o = 0; o < _origins.Length; o++)
+        for (int o = 0; o < _originCount; o++)
         {
             if (originNodeId is { } wanted && _origins[o].NodeId != wanted) continue;
             EnqueueCopy(_origins[o].Heap.ToArray());
@@ -324,7 +350,7 @@ internal sealed class DispatchCoordinator
     /// <summary>Asigna el turno 1, 2, 3… a los pedidos de cada origen en su orden de salida. O(q log q).</summary>
     public void AssignDispatchTurns()
     {
-        for (int o = 0; o < _origins.Length; o++)
+        for (int o = 0; o < _originCount; o++)
         {
             Order[] ordered = GetDispatchOrder(_origins[o].NodeId);
             for (int i = 0; i < ordered.Length; i++)

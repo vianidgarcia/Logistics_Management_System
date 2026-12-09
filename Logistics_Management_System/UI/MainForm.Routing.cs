@@ -36,6 +36,14 @@ public sealed partial class MainForm
     private RoadSegment[] _roadChoices = Array.Empty<RoadSegment>();
     private string[] _activeRouteVehicles = Array.Empty<string>();
     private Label    _lblClosedRouteNote = null!;
+    private TextBox  _txtVertexName  = null!;
+    private ComboBox _cmbVertexType  = null!;
+    private TextBox  _txtVertexX     = null!;
+    private TextBox  _txtVertexY     = null!;
+    private Button   _btnPickOnMap   = null!;
+
+    /// <summary>Verdadero mientras se recargan los combos de nodos, para que no borren la ruta mostrada.</summary>
+    private bool _loadingCombos;
 
     /// <summary>Vehículo cuya ruta activa se muestra en el mapa (null si se muestra otra cosa).</summary>
     private string? _shownActiveVehicle;
@@ -117,10 +125,12 @@ public sealed partial class MainForm
         t.Controls.Add(head, 0, 0);
 
         _map = new RouteMapPanel { Dock = DockStyle.Fill, AccessibleName = "Mapa de la red logística" };
-        NodeConfig[] nodes = _config.Network.Nodes;
-        PointF[] layout = new PointF[nodes.Length];
-        for (int i = 0; i < nodes.Length; i++) layout[i] = new PointF((float)nodes[i].X, (float)nodes[i].Y);
-        _map.SetGraph(_service.LogisticsGraph, layout);
+        _map.SetGraph(_service.LogisticsGraph);
+        _map.PositionPicked += (_, position) =>
+        {
+            _txtVertexX.Text = PercentOf(position.X);
+            _txtVertexY.Text = PercentOf(position.Y);
+        };
         _traceView = BuildTraceView();
 
         Panel host = new() { Dock = DockStyle.Fill };
@@ -151,9 +161,7 @@ public sealed partial class MainForm
         StyleGrid(_dgvTrace);
         _dgvTrace.Columns.Add(Column("ColStep",   "Paso", UiMetrics.TraceStepColumnWeight, right: true, minWidth: UiMetrics.TraceStepColumnMinWidth));
         _dgvTrace.Columns.Add(Column("ColVertex", "Se fija", UiMetrics.TraceVertexColumnWeight, minWidth: UiMetrics.TraceVertexColumnMinWidth));
-        int n = _service.LogisticsGraph.VertexCount;
-        for (int i = 0; i < n; i++)
-            _dgvTrace.Columns.Add(Column($"ColD{i}", $"d({i})", 54, right: true, minWidth: 44));
+        SyncTraceColumns();
         _dgvTrace.CellFormatting += DgvTrace_CellFormatting;
         _lblTraceEmpty = AttachEmptyState(_dgvTrace, "Calcule una ruta para ver, paso a paso,\r\ncómo Dijkstra fija cada nodo.");
         t.Controls.Add(_dgvTrace, 0, 0);
@@ -165,6 +173,14 @@ public sealed partial class MainForm
             Dock = DockStyle.Fill, ForeColor = Theme.Muted, Font = Theme.Small, AutoSize = false
         }, 0, 1);
         return t;
+    }
+
+    /// <summary>Deja una columna d(i) por cada vértice del grafo (agrega las que falten).</summary>
+    private void SyncTraceColumns()
+    {
+        int n = _service.LogisticsGraph.VertexCount;
+        for (int i = _dgvTrace.Columns.Count - 2; i < n; i++)
+            _dgvTrace.Columns.Add(Column($"ColD{i}", $"d({i})", UiMetrics.TraceDistanceColumnWeight, right: true, minWidth: UiMetrics.TraceDistanceColumnMinWidth));
     }
 
     /// <summary>Llena la tabla con la traza de Dijkstra desde el origen indicado.</summary>
@@ -272,7 +288,7 @@ public sealed partial class MainForm
         _tips.SetToolTip(_btnCalculate, "Usa el algoritmo de Dijkstra sobre la red de ejemplo.");
         t.Controls.Add(_btnCalculate, 5, 0);
 
-        EventHandler clear = (_, _) => ShowRouteEmpty();
+        EventHandler clear = (_, _) => { if (!_loadingCombos) ShowRouteEmpty(); };
         _cmbOrigin.SelectedIndexChanged      += clear;
         _cmbDestination.SelectedIndexChanged += clear;
 
@@ -327,8 +343,9 @@ public sealed partial class MainForm
     {
         Card card = new() { Dock = DockStyle.Fill, Padding = new Padding(14, 8, 14, 8), Margin = Padding.Empty };
 
-        TableLayoutPanel t = new() { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Margin = Padding.Empty };
+        TableLayoutPanel t = new() { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, Margin = Padding.Empty };
         t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        t.RowStyles.Add(new RowStyle(SizeType.Absolute, UiMetrics.RoadPickerHeight));
         t.RowStyles.Add(new RowStyle(SizeType.Absolute, UiMetrics.RoadPickerHeight));
         t.RowStyles.Add(new RowStyle(SizeType.Absolute, UiMetrics.RoadPickerHeight));
         t.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -367,7 +384,8 @@ public sealed partial class MainForm
             AutoScroll = true, Margin = Padding.Empty
         };
         t.Controls.Add(BuildNewRoadRow(), 0, 1);
-        t.Controls.Add(_closedList, 0, 2);
+        t.Controls.Add(BuildNewVertexRow(), 0, 2);
+        t.Controls.Add(_closedList, 0, 3);
         card.Controls.Add(t);
         HookDisabledTips(pick);
         return card;
@@ -415,6 +433,149 @@ public sealed partial class MainForm
         foreach (Control c in new Control[] { _cmbEdgeFrom, _cmbEdgeTo, _txtEdgeWeight, _chkTwoWay, add })
             row.Controls.Add(c);
         return row;
+    }
+
+    /// <summary>Fila de alta de puntos: nombre, tipo y posición (en % del mapa, a mano o con un clic).</summary>
+    private Control BuildNewVertexRow()
+    {
+        FlowLayoutPanel row = new()
+        {
+            Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Margin = Padding.Empty
+        };
+        row.Controls.Add(new Label
+        {
+            Text = "Punto", AutoSize = false, Size = new Size(UiMetrics.RoadLabelWidth, UiMetrics.CloseRoadButtonHeight),
+            TextAlign = ContentAlignment.MiddleLeft, ForeColor = Theme.Ink, Font = Theme.SmallBold, Margin = new Padding(0, 4, 0, 0)
+        });
+
+        _txtVertexName = NewTextBox();
+        _txtVertexName.Width = UiMetrics.VertexNameWidth;
+        _txtVertexName.Margin = new Padding(0, 6, 6, 0);
+        _txtVertexName.PlaceholderText = "Nombre";
+        _txtVertexName.MaxLength = _service.MaxVertexNameLength;
+        _txtVertexName.AccessibleName = "Nombre del punto nuevo";
+        _txtVertexName.TextChanged += (_, _) => UpdateVertexPreview();
+
+        _cmbVertexType = NewCombo();
+        _cmbVertexType.Width = UiMetrics.VertexTypeComboWidth;
+        _cmbVertexType.Margin = new Padding(0, 6, 6, 0);
+        _cmbVertexType.AccessibleName = "Tipo del punto nuevo";
+        _cmbVertexType.Items.Add("Entrega");
+        _cmbVertexType.Items.Add("Centro");
+        _cmbVertexType.SelectedIndex = 0;
+        _cmbVertexType.SelectedIndexChanged += (_, _) => UpdateVertexPreview();
+        _tips.SetToolTip(_cmbVertexType,
+            "Entrega: punto de entrega (solo destino). Centro: centro de distribución (también origen de pedidos y base de vehículos).");
+
+        TextBox Percent(string placeholder, string name, string tip)
+        {
+            TextBox box = NewTextBox();
+            box.Width = UiMetrics.PercentBoxWidth;
+            box.Margin = new Padding(0, 6, 6, 0);
+            box.PlaceholderText = placeholder;
+            box.AccessibleName = name;
+            box.TextChanged += (_, _) => UpdateVertexPreview();
+            _tips.SetToolTip(box, tip);
+            return box;
+        }
+        _txtVertexX = Percent("X %", "Posición horizontal en el mapa, de 0 a 100",
+                              "Posición horizontal: 0 es el borde izquierdo del mapa y 100 el derecho.");
+        _txtVertexY = Percent("Y %", "Posición vertical en el mapa, de 0 a 100",
+                              "Posición vertical: 0 es el borde superior del mapa y 100 el inferior.");
+
+        _btnPickOnMap = NewButton("En el mapa", ButtonKind.Outline, UiMetrics.PickOnMapButtonWidth, UiMetrics.CloseRoadButtonHeight);
+        _btnPickOnMap.Margin = new Padding(0, 4, 6, 0);
+        _btnPickOnMap.Click += (_, _) => SetPickOnMap(!_map.PickMode);
+        _tips.SetToolTip(_btnPickOnMap, "Active el modo y haga clic en el mapa para fijar la posición del punto.");
+
+        Button add = NewButton("Agregar punto", ButtonKind.Outline, UiMetrics.AddRoadButtonWidth, UiMetrics.CloseRoadButtonHeight);
+        add.Margin = new Padding(0, 4, 0, 0);
+        add.Click += BtnAddVertex_Click;
+        _tips.SetToolTip(add, "El punto nace sin tramos: conéctelo con «Agregar arista» para que tenga camino.");
+
+        foreach (Control c in new Control[] { _txtVertexName, _cmbVertexType, _txtVertexX, _txtVertexY, _btnPickOnMap, add })
+            row.Controls.Add(c);
+        return row;
+    }
+
+    private static string PercentOf(float normalized) =>
+        Math.Round(normalized * UiMetrics.MapPercentScale).ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>Lee una posición escrita como porcentaje (0 a 100) y la devuelve de 0 a 1; <c>null</c> si no es válida.</summary>
+    private static double? ParsePercent(string text) =>
+        double.TryParse(text.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
+        && value >= 0 && value <= UiMetrics.MapPercentScale
+            ? value / UiMetrics.MapPercentScale : null;
+
+    private LogisticsNodeType VertexType =>
+        _cmbVertexType.SelectedIndex == 1 ? LogisticsNodeType.DistributionCenter : LogisticsNodeType.DeliveryPoint;
+
+    private void SetPickOnMap(bool on)
+    {
+        _map.PickMode = on;
+        StyleToggle(_btnPickOnMap, on);
+        UpdateVertexPreview();
+    }
+
+    /// <summary>Dibuja en el mapa el contorno del punto que se va a agregar mientras se captura o se elige su lugar.</summary>
+    private void UpdateVertexPreview()
+    {
+        if (_map is null || _txtVertexName is null) return;
+        bool show = _map.PickMode || _txtVertexName.Text.Length > 0;
+        double? x = ParsePercent(_txtVertexX.Text), y = ParsePercent(_txtVertexY.Text);
+        _map.SetPreview(show && x is not null && y is not null ? new PointF((float)x, (float)y) : null, VertexType);
+    }
+
+    private void BtnAddVertex_Click(object? sender, EventArgs e)
+    {
+        if (ParsePercent(_txtVertexX.Text) is not { } x || ParsePercent(_txtVertexY.Text) is not { } y)
+        {
+            ShowStatus("Escriba la posición X e Y como números de 0 a 100, o use «En el mapa» y haga clic.", Tone.Warn);
+            (ParsePercent(_txtVertexX.Text) is null ? _txtVertexX : _txtVertexY).Focus();
+            return;
+        }
+
+        LogisticsNode node;
+        try
+        {
+            node = _service.AddVertex(_txtVertexName.Text, VertexType, x, y);
+        }
+        catch (ArgumentException ex)
+        {
+            ShowStatus(ex.Message, Tone.Warn);
+            _txtVertexName.Focus();
+            return;
+        }
+        catch (InvalidOperationException ex)
+        {
+            ShowStatus(ex.Message, Tone.Warn);
+            return;
+        }
+
+        _txtVertexName.Clear();
+        _txtVertexX.Clear();
+        _txtVertexY.Clear();
+        SetPickOnMap(false);
+        RefreshVertexControls();
+        NetworkChanged($"Punto agregado: {node.Name} ({node.NodeId}). Aún no tiene tramos: conéctelo con «Agregar arista».");
+    }
+
+    /// <summary>
+    /// Tras agregar o importar vértices: recarga los combos de Rutas, las columnas de la traza, los combos de
+    /// origen y destino de Despacho y los de la flota, y redibuja el mapa.
+    /// </summary>
+    private void RefreshVertexControls()
+    {
+        LoadRoutingCombos();
+        for (int i = _cmbEdgeFrom.Items.Count; i < _service.LogisticsGraph.VertexCount; i++)
+        {
+            _cmbEdgeFrom.Items.Add(NodeName(i));
+            _cmbEdgeTo.Items.Add(NodeName(i));
+        }
+        SyncTraceColumns();
+        RefreshDispatchVertexControls();
+        RefreshFleetCenters();
+        _map.Invalidate();
     }
 
     private void BtnAddRoad_Click(object? sender, EventArgs e)
@@ -775,6 +936,10 @@ public sealed partial class MainForm
     private void LoadRoutingCombos()
     {
         int n = _service.LogisticsGraph.VertexCount;
+        int previousOrigin = OriginNode, previousDestination = DestinationNode;
+        _loadingCombos = true;
+        _cmbOrigin.Items.Clear();
+        _cmbDestination.Items.Clear();
         _nodeOrder = new int[n];
         int k = 0, firstDelivery = 0;
         foreach (LogisticsNodeType type in new[] { LogisticsNodeType.DistributionCenter, LogisticsNodeType.Warehouse, LogisticsNodeType.DeliveryPoint })
@@ -789,8 +954,11 @@ public sealed partial class MainForm
                 _cmbDestination.Items.Add($"{node.Name} ({i})");
             }
         }
-        _cmbOrigin.SelectedIndex      = 0;
-        _cmbDestination.SelectedIndex = firstDelivery;
+        int originIndex = Array.IndexOf(_nodeOrder, previousOrigin);
+        int destinationIndex = Array.IndexOf(_nodeOrder, previousDestination);
+        _cmbOrigin.SelectedIndex      = originIndex < 0 ? 0 : originIndex;
+        _cmbDestination.SelectedIndex = destinationIndex < 0 ? firstDelivery : destinationIndex;
+        _loadingCombos = false;
         RefreshRoadControls();
     }
 }

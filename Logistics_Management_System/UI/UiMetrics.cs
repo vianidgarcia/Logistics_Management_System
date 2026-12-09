@@ -75,7 +75,7 @@ internal static class UiMetrics
     // Rutas
     public const int RouteDetailWidth = 340;
     public const int RouteHeaderRowHeight = 54;
-    public const int RouteFormHeight = 124;
+    public const int RouteFormHeight = 162;
     public const int RouteViewHeaderHeight = 42;
     public const int MapToggleWidth = 84;
     public const int TraceToggleSlotWidth = 134;
@@ -190,4 +190,15 @@ internal static class UiMetrics
     public const int WeightBoxWidth = 54;
     public const int AddRoadButtonWidth = 112;
     public const int RemoveRoadButtonWidth = 100;
+
+    // Traza de Dijkstra: una columna por vértice
+    public const int TraceDistanceColumnWeight = 54;
+    public const int TraceDistanceColumnMinWidth = 52;
+
+    // Rutas: puntos nuevos
+    public const int VertexNameWidth = 120;
+    public const int VertexTypeComboWidth = 92;
+    public const int PercentBoxWidth = 48;
+    public const int PickOnMapButtonWidth = 96;
+    public const int MapPercentScale = 100;
 }

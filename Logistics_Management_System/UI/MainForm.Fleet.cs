@@ -107,6 +107,15 @@ public sealed partial class MainForm
     }
 
     /// <summary>Reescribe la tabla de flota y el conteo de disponibles por centro, conservando la selección.</summary>
+    /// <summary>Agrega al combo de reubicación los centros nuevos y actualiza el conteo por centro.</summary>
+    private void RefreshFleetCenters()
+    {
+        _centers = _service.GetDistributionCenters();
+        for (int i = _cmbRelocate.Items.Count; i < _centers.Length; i++)
+            _cmbRelocate.Items.Add(NodeName(_centers[i]));
+        RefreshFleetPanel();
+    }
+
     private void RefreshFleetPanel()
     {
         Fleet fleet = _service.Fleet;

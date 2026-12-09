@@ -1,4 +1,5 @@
 using Logistics_Management_System.Domain.Entities;
+using Logistics_Management_System.Domain.Enums;
 using Logistics_Management_System.Domain.Interfaces;
 
 namespace Logistics_Management_System.DataStructures;
@@ -13,22 +14,53 @@ namespace Logistics_Management_System.DataStructures;
 public sealed class WeightedGraph : IGraph
 {
 
-    private readonly LogisticsNode[] _nodes;
-    private readonly RoadEdge?[] _adjacencyList; 
+    private LogisticsNode[] _nodes;
+    private RoadEdge?[] _adjacencyList;
 
 
     /// <summary>
-    /// Crea un grafo con capacidad fija para <paramref name="vertexCount"/> vértices.
-    /// Los nodos deben registrarse con <see cref="AddNode"/> antes de agregar aristas.
+    /// Crea un grafo con <paramref name="vertexCount"/> vértices. Los nodos deben registrarse con
+    /// <see cref="AddNode"/> antes de agregar aristas; después se pueden agregar más con <see cref="AddVertex"/>.
     /// </summary>
-    /// <param name="vertexCount">Número total de vértices del grafo.</param>
-    public WeightedGraph(int vertexCount)
+    /// <param name="vertexCount">Número de vértices iniciales del grafo.</param>
+    /// <param name="initialCapacity">Capacidad inicial de los arreglos (si es menor que los vértices, se usan estos).</param>
+    public WeightedGraph(int vertexCount, int initialCapacity = 0)
     {
         VertexCount = vertexCount;
-        _nodes = new LogisticsNode[vertexCount];
-        _adjacencyList = new RoadEdge?[vertexCount];
+        int capacity = Math.Max(vertexCount, initialCapacity);
+        _nodes = new LogisticsNode[capacity];
+        _adjacencyList = new RoadEdge?[capacity];
     }
-    public int VertexCount { get; }
+
+    /// <summary>Número de vértices del grafo.</summary>
+    public int VertexCount { get; private set; }
+
+    /// <inheritdoc />
+    public LogisticsNode AddVertex(string name, LogisticsNodeType type, string postalCode = "",
+                                   double mapX = 0, double mapY = 0)
+    {
+        if (VertexCount == _nodes.Length) Grow();
+        LogisticsNode node = new(VertexCount, name, type, postalCode, mapX, mapY);
+        _nodes[VertexCount] = node;
+        _adjacencyList[VertexCount] = null;
+        VertexCount++;
+        return node;
+    }
+
+    /// <summary>Duplica la capacidad de los arreglos (amortizado O(1) por vértice).</summary>
+    private void Grow()
+    {
+        int capacity = _nodes.Length == 0 ? 1 : _nodes.Length * 2;
+        LogisticsNode[] nodes = new LogisticsNode[capacity];
+        RoadEdge?[] lists = new RoadEdge?[capacity];
+        for (int i = 0; i < VertexCount; i++)
+        {
+            nodes[i] = _nodes[i];
+            lists[i] = _adjacencyList[i];
+        }
+        _nodes = nodes;
+        _adjacencyList = lists;
+    }
     public void AddNode(LogisticsNode node)
     {
         if (node.NodeId < 0 || node.NodeId >= VertexCount)

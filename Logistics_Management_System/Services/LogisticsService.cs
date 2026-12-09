@@ -424,6 +424,61 @@ public sealed class LogisticsService
                     { PreviousVehicleStatus = previous });
     }
 
+    /// <summary>Máximo de vértices que admite la red.</summary>
+    public int MaxVertices => _config.Network.MaxVertices;
+
+    /// <summary>Máximo de caracteres del nombre de un vértice.</summary>
+    public int MaxVertexNameLength => _config.Network.MaxVertexNameLength;
+
+    /// <summary>
+    /// Agrega un vértice a la red con el siguiente id libre. Nace sin tramos (aislado) hasta que se conecte con
+    /// <see cref="AddRoad"/>. Un centro de distribución queda además como origen: tiene su propio buffer de
+    /// recepción y su propio montículo y puede recibir vehículos; un punto de entrega solo es destino.
+    /// No se registra en la auditoría. Complejidad: O(V) por la búsqueda de nombre repetido.
+    /// </summary>
+    /// <param name="name">Nombre único y no vacío.</param>
+    /// <param name="type">Centro de distribución o punto de entrega.</param>
+    /// <param name="mapX">Posición horizontal en el mapa, de 0 a 1.</param>
+    /// <param name="mapY">Posición vertical en el mapa, de 0 a 1.</param>
+    /// <param name="postalCode">Código postal (opcional; se usa en los pedidos que llegan a un punto de entrega).</param>
+    /// <returns>El nodo creado.</returns>
+    /// <exception cref="ArgumentException">Nombre vacío, demasiado largo o repetido; tipo o posición inválidos.</exception>
+    /// <exception cref="InvalidOperationException">Si la red ya tiene el máximo de vértices.</exception>
+    public LogisticsNode AddVertex(string name, LogisticsNodeType type, double mapX, double mapY, string postalCode = "")
+    {
+        string clean = (name ?? string.Empty).Trim();
+        if (clean.Length == 0)
+            throw new ArgumentException("Escriba el nombre del punto.");
+        if (clean.Length > MaxVertexNameLength)
+            throw new ArgumentException($"El nombre admite como máximo {MaxVertexNameLength} caracteres.");
+        if (type != LogisticsNodeType.DistributionCenter && type != LogisticsNodeType.DeliveryPoint)
+            throw new ArgumentException("Solo se pueden agregar centros de distribución o puntos de entrega.");
+        if (!(mapX >= 0 && mapX <= 1) || !(mapY >= 0 && mapY <= 1))
+            throw new ArgumentException("La posición en el mapa debe estar entre 0 y 1 en ambos ejes.");
+
+        for (int i = 0; i < _logisticsGraph.VertexCount; i++)
+            if (string.Equals(_logisticsGraph.GetNode(i).Name, clean, StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException($"Ya existe un punto llamado «{_logisticsGraph.GetNode(i).Name}». Elija otro nombre.");
+
+        if (_logisticsGraph.VertexCount >= MaxVertices)
+            throw new InvalidOperationException(
+                $"La red ya tiene el máximo de {MaxVertices} puntos. No se pueden agregar más.");
+
+        LogisticsNode node = _logisticsGraph.AddVertex(clean, type, (postalCode ?? string.Empty).Trim(), mapX, mapY);
+        if (type == LogisticsNodeType.DistributionCenter)
+            _dispatch.AddOrigin(node.NodeId);
+        return node;
+    }
+
+    /// <summary>Vértices agregados después de la red de ejemplo, en orden de id (los que lleva el respaldo JSON).</summary>
+    public LogisticsNode[] GetAddedVertices()
+    {
+        int first = Math.Min(_config.Network.Nodes.Length, _logisticsGraph.VertexCount);
+        LogisticsNode[] added = new LogisticsNode[_logisticsGraph.VertexCount - first];
+        for (int i = 0; i < added.Length; i++) added[i] = _logisticsGraph.GetNode(first + i);
+        return added;
+    }
+
     /// <summary>Agrega una arista a la red. Ver <see cref="RoutePlanner.AddRoad"/>.</summary>
     public void AddRoad(int from, int to, double weight, bool bidirectional) =>
         _planner.AddRoad(from, to, weight, bidirectional);
