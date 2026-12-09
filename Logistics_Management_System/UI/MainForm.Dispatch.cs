@@ -329,11 +329,30 @@ public sealed partial class MainForm
         for (int i = 0; i < _deliveryPoints.Length; i++)
         {
             LogisticsNode point = _deliveryPoints[i];
-            _cmbDeliveryPoint.Items[i] = $"{point.Name} — CP {point.PostalCode}" +
+            _cmbDeliveryPoint.Items[i] = $"{point.Name}{(point.PostalCode.Length > 0 ? $" — CP {point.PostalCode}" : string.Empty)}" +
                                          (reachable[point.NodeId] ? string.Empty : " (sin acceso)");
         }
         if (selected >= 0 && selected < _deliveryPoints.Length)
             _cmbDeliveryPoint.SelectedIndex = selected;
+    }
+
+    /// <summary>
+    /// Agrega a los combos de destino y de origen (pedido y viaje) los puntos y centros nuevos del grafo.
+    /// Los vértices solo se agregan al final, así que basta completar los que faltan sin tocar la selección.
+    /// </summary>
+    private void RefreshDispatchVertexControls()
+    {
+        _deliveryPoints = _service.GetDeliveryPoints();
+        while (_cmbDeliveryPoint.Items.Count < _deliveryPoints.Length)
+            _cmbDeliveryPoint.Items.Add(string.Empty);
+
+        int[] centers = _service.GetDistributionCenters();
+        for (int i = _cmbOrderOrigin.Items.Count; i < centers.Length; i++)
+        {
+            _cmbOrderOrigin.Items.Add(NodeName(centers[i]));
+            _cmbTripOrigin.Items.Add(NodeName(centers[i]));
+        }
+        RefreshDeliveryPointItems();
     }
 
     private Control BuildCatalogCard()

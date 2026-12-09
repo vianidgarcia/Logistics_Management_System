@@ -448,17 +448,17 @@ public sealed class LogisticsService
     {
         string clean = (name ?? string.Empty).Trim();
         if (clean.Length == 0)
-            throw new ArgumentException("Escriba el nombre del punto.", nameof(name));
+            throw new ArgumentException("Escriba el nombre del punto.");
         if (clean.Length > MaxVertexNameLength)
-            throw new ArgumentException($"El nombre admite como máximo {MaxVertexNameLength} caracteres.", nameof(name));
+            throw new ArgumentException($"El nombre admite como máximo {MaxVertexNameLength} caracteres.");
         if (type != LogisticsNodeType.DistributionCenter && type != LogisticsNodeType.DeliveryPoint)
-            throw new ArgumentException("Solo se pueden agregar centros de distribución o puntos de entrega.", nameof(type));
+            throw new ArgumentException("Solo se pueden agregar centros de distribución o puntos de entrega.");
         if (!(mapX >= 0 && mapX <= 1) || !(mapY >= 0 && mapY <= 1))
             throw new ArgumentException("La posición en el mapa debe estar entre 0 y 1 en ambos ejes.");
 
         for (int i = 0; i < _logisticsGraph.VertexCount; i++)
             if (string.Equals(_logisticsGraph.GetNode(i).Name, clean, StringComparison.OrdinalIgnoreCase))
-                throw new ArgumentException($"Ya existe un punto llamado «{_logisticsGraph.GetNode(i).Name}». Elija otro nombre.", nameof(name));
+                throw new ArgumentException($"Ya existe un punto llamado «{_logisticsGraph.GetNode(i).Name}». Elija otro nombre.");
 
         if (_logisticsGraph.VertexCount >= MaxVertices)
             throw new InvalidOperationException(

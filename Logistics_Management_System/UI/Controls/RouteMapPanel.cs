@@ -24,7 +24,9 @@ internal sealed class RouteMapPanel : Control
     private readonly System.Windows.Forms.Timer _animation = new() { Interval = UiMetrics.RouteAnimationMs };
     private readonly Bitmap _dotTile;
     private WeightedGraph? _graph;
-    private PointF[] _layout = Array.Empty<PointF>();
+    private PointF? _preview;
+    private LogisticsNodeType _previewType = LogisticsNodeType.DeliveryPoint;
+    private bool _pickMode;
     private RoadSegment[] _closed = Array.Empty<RoadSegment>();
     private int[] _path = Array.Empty<int>();
     private int _origin = -1;
@@ -53,12 +55,46 @@ internal sealed class RouteMapPanel : Control
         };
     }
 
-    /// <summary>Red a dibujar y la posición de cada nodo, de 0 a 1 (viene de la configuración).</summary>
-    public void SetGraph(WeightedGraph graph, PointF[] layout)
+    /// <summary>Se pidió colocar un punto con un clic: posición normalizada, de 0 a 1 en cada eje.</summary>
+    public event EventHandler<PointF>? PositionPicked;
+
+    /// <summary>Red a dibujar; cada nodo trae su posición en el mapa, de 0 a 1.</summary>
+    public void SetGraph(WeightedGraph graph)
     {
-        _layout = layout;
         _graph = graph;
         Invalidate();
+    }
+
+    /// <summary>Con el modo activo, un clic en el mapa elige la posición de un punto nuevo.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public bool PickMode
+    {
+        get => _pickMode;
+        set
+        {
+            _pickMode = value;
+            Cursor = value ? Cursors.Cross : Cursors.Default;
+            Invalidate();
+        }
+    }
+
+    /// <summary>Marca provisional del punto que se va a agregar (posición de 0 a 1); <c>null</c> la quita.</summary>
+    public void SetPreview(PointF? position, LogisticsNodeType type)
+    {
+        _preview = position;
+        _previewType = type;
+        Invalidate();
+    }
+
+    protected override void OnMouseClick(MouseEventArgs e)
+    {
+        base.OnMouseClick(e);
+        if (!_pickMode || _graph is null || e.Button != MouseButtons.Left) return;
+
+        RectangleF area = MapArea();
+        float x = Math.Clamp((e.X - area.X) / area.Width, 0f, 1f);
+        float y = Math.Clamp((e.Y - area.Y) / area.Height, 0f, 1f);
+        PositionPicked?.Invoke(this, new PointF(x, y));
     }
 
     /// <summary>Tramos cerrados: se dibujan punteados en rojo entre sus extremos.</summary>
@@ -133,22 +169,48 @@ internal sealed class RouteMapPanel : Control
         DrawWeightPills(g, pts, occupied);
         DrawNodes(g, pts, tags);
         DrawNodeNames(g, nameBoxes);
+        DrawPreview(g);
         DrawLegend(g);
     }
 
-    /// <summary>Escala las posiciones normalizadas al lienzo, dejando márgenes para nombres y leyenda.</summary>
+    /// <summary>Zona del lienzo donde caben las posiciones normalizadas, con márgenes para nombres y leyenda.</summary>
+    private RectangleF MapArea()
+    {
+        const float left = UiMetrics.MapMarginLeft, right = UiMetrics.MapMarginRight, top = UiMetrics.MapMarginTop, bottom = UiMetrics.MapMarginBottom;
+        return new RectangleF(left, top, Math.Max(10, Width - left - right), Math.Max(10, Height - top - bottom));
+    }
+
+    /// <summary>Escala las posiciones normalizadas de los nodos al lienzo.</summary>
     private PointF[] ComputePoints()
     {
         int n = _graph!.VertexCount;
-        const float left = UiMetrics.MapMarginLeft, right = UiMetrics.MapMarginRight, top = UiMetrics.MapMarginTop, bottom = UiMetrics.MapMarginBottom;
-        RectangleF area = new(left, top, Math.Max(10, Width - left - right), Math.Max(10, Height - top - bottom));
+        RectangleF area = MapArea();
         PointF[] pts = new PointF[n];
 
         for (int i = 0; i < n; i++)
         {
-            pts[i] = new PointF(area.X + _layout[i].X * area.Width, area.Y + _layout[i].Y * area.Height);
+            LogisticsNode node = _graph.GetNode(i);
+            pts[i] = new PointF(area.X + (float)node.MapX * area.Width, area.Y + (float)node.MapY * area.Height);
         }
         return pts;
+    }
+
+    /// <summary>Contorno punteado del punto que se está por agregar y, en modo clic, una indicación.</summary>
+    private void DrawPreview(Graphics g)
+    {
+        RectangleF area = MapArea();
+        if (_preview is { } p)
+        {
+            PointF c = new(area.X + p.X * area.Width, area.Y + p.Y * area.Height);
+            using GraphicsPath shape = NodeShape(_previewType, c, NodeRadius);
+            using Pen pen = new(Theme.Primary, 2.5f) { DashStyle = DashStyle.Dash };
+            g.DrawPath(pen, shape);
+        }
+        if (_pickMode)
+        {
+            using SolidBrush hint = new(Theme.Primary);
+            g.DrawString("Haga clic en el mapa para colocar el punto", Theme.SmallBold, hint, 20, 4);
+        }
     }
 
     /// <summary>Indica si el sentido from → to forma parte de la ruta (en tramos bidireccionales, en cualquier sentido).</summary>

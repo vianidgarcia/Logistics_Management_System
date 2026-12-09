@@ -307,20 +307,26 @@ public sealed partial class MainForm
         try
         {
             OrderDataFile.ImportResult result = OrderDataFile.Import(_service, dialog.FileName);
+            if (result.NodesImported > 0) RefreshVertexControls();
             RefreshOrdersGrid();
             UpdateQueueStatus();
 
-            if (result.Skipped == 0)
+            string nodes = result.NodesImported > 0 ? $" y {result.NodesImported} punto(s) nuevo(s) en la red" : string.Empty;
+            string[] problems = new string[result.NodeReasons.Length + result.Reasons.Length];
+            result.NodeReasons.CopyTo(problems, 0);
+            result.Reasons.CopyTo(problems, result.NodeReasons.Length);
+
+            if (problems.Length == 0)
             {
-                ShowResult($"Importación completa: {result.Imported} pedidos registrados.", Tone.Success);
+                ShowResult($"Importación completa: {result.Imported} pedidos registrados{nodes}.", Tone.Success);
                 return;
             }
 
-            ShowResult($"Importados {result.Imported}; omitidos {result.Skipped}. Revise el detalle y corrija el archivo si hace falta.", Tone.Warn);
-            int shown = Math.Min(result.Skipped, 10);
-            string detail = string.Join(Environment.NewLine, result.Reasons[..shown]);
-            if (result.Skipped > shown) detail += $"{Environment.NewLine}… y {result.Skipped - shown} más.";
-            MessageBox.Show($"Se registraron {result.Imported} pedidos y se omitieron {result.Skipped}:" +
+            ShowResult($"Importados {result.Imported} pedidos{nodes}; omitidos {problems.Length}. Revise el detalle y corrija el archivo si hace falta.", Tone.Warn);
+            int shown = Math.Min(problems.Length, 10);
+            string detail = string.Join(Environment.NewLine, problems[..shown]);
+            if (problems.Length > shown) detail += $"{Environment.NewLine}… y {problems.Length - shown} más.";
+            MessageBox.Show($"Se registraron {result.Imported} pedidos{nodes} y se omitieron {problems.Length}:" +
                             $"{Environment.NewLine}{Environment.NewLine}{detail}",
                             "Resumen de la importación", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
