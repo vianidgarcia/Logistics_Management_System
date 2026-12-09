@@ -8,103 +8,178 @@ using Logistics_Management_System.Domain.Interfaces;
 namespace Logistics_Management_System.Services;
 
 /// <summary>
-/// Todo lo que pasa entre recibir un pedido y cargarlo en un vehículo: el buffer de recepción (con su cambio
-/// de implementación), la cola de prioridad, el borrado perezoso de cancelados, el turno de cada pedido y la
-/// asignación del siguiente pedido al vehículo de mejor ajuste.
+/// Todo lo que pasa entre recibir un pedido y cargarlo en un vehículo: un buffer de recepción y una cola de
+/// prioridad por cada centro de distribución, el borrado perezoso, el turno de cada pedido y la carga de un
+/// viaje con los pedidos que caen en el camino mínimo hacia el más urgente.
 /// </summary>
 internal sealed class DispatchCoordinator
 {
-    private IReceivingBuffer<Order> _receptionBuffer;
+    /// <summary>Buffer de recepción y cola de prioridad de un origen.</summary>
+    private sealed class OriginQueue
+    {
+        public required int NodeId;
+        public required IReceivingBuffer<Order> Buffer;
+        public required IPriorityQueue<Order> Heap;
+    }
+
+    private readonly OriginQueue[] _origins;
     private ReceptionBufferKind _receptionKind;
-    private readonly IPriorityQueue<Order> _dispatchQueue;
 
     private readonly Fleet _fleet;
     private readonly RoutePlanner _planner;
     private readonly AuditTrail _audit;
-    private readonly FleetLoadAssigner _loadAssigner = new();
     private readonly DispatchConfig _config;
     private readonly BufferMemoryConfig _bufferMemory;
 
-    // Pedidos cancelados por Undo que siguen dentro del buffer o del heap (borrado perezoso)
-    private int _cancelledPending;
+    // Entradas de pedidos que ya no están pendientes pero siguen en un buffer o heap (borrado perezoso)
+    private int _stale;
 
+    /// <summary>
+    /// El buffer y la cola recibidos son los del primer origen; para los demás se crean otros del mismo tipo.
+    /// Sin <paramref name="originNodeIds"/> hay un solo origen: el depósito.
+    /// </summary>
     public DispatchCoordinator(IReceivingBuffer<Order> receptionBuffer, IPriorityQueue<Order> dispatchQueue,
                                Fleet fleet, RoutePlanner planner, AuditTrail audit,
-                               DispatchConfig? config = null, BufferMemoryConfig? bufferMemory = null)
+                               DispatchConfig? config = null, BufferMemoryConfig? bufferMemory = null,
+                               int[]? originNodeIds = null)
     {
         ArgumentNullException.ThrowIfNull(receptionBuffer);
-        _receptionBuffer = receptionBuffer;
         _receptionKind = receptionBuffer is LinkedQueueBuffer<Order> ? ReceptionBufferKind.Dynamic : ReceptionBufferKind.Static;
-        _dispatchQueue = dispatchQueue;
         _fleet = fleet;
         _planner = planner;
         _audit = audit;
         _config = config ?? new DispatchConfig();
         _bufferMemory = bufferMemory ?? new BufferMemoryConfig();
 
+        int[] ids = originNodeIds ?? new[] { planner.DepotNodeId };
+        _origins = new OriginQueue[ids.Length];
+        for (int i = 0; i < ids.Length; i++)
+            _origins[i] = new OriginQueue
+            {
+                NodeId = ids[i],
+                Buffer = i == 0 ? receptionBuffer : CreateBuffer(_receptionKind),
+                Heap = i == 0 ? dispatchQueue : new MinHeapPriorityQueue<Order>(_config.InitialHeapCapacity)
+            };
+
         Order[] preloaded = receptionBuffer.ToArray();
         for (int i = 0; i < preloaded.Length; i++)
             preloaded[i].IsQueued = true;
     }
 
-    /// <summary>Pedidos pendientes de asignación (buffer o cola de prioridad), sin contar los cancelados.</summary>
-    public int QueuedOrderCount => _receptionBuffer.Count + _dispatchQueue.Count - _cancelledPending;
+    /// <summary>Indica si el nodo es un origen desde el que se despacha. O(o).</summary>
+    public bool IsOrigin(int nodeId)
+    {
+        for (int i = 0; i < _origins.Length; i++)
+            if (_origins[i].NodeId == nodeId) return true;
+        return false;
+    }
 
-    /// <summary>Pedidos que esperan en el buffer de recepción (incluye cancelados aún no descartados).</summary>
-    public int ReceptionBufferCount => _receptionBuffer.Count;
+    private OriginQueue QueueOf(int nodeId)
+    {
+        for (int i = 0; i < _origins.Length; i++)
+            if (_origins[i].NodeId == nodeId) return _origins[i];
+        throw new ArgumentException($"El nodo {nodeId} no es un centro de distribución.", nameof(nodeId));
+    }
 
-    /// <summary>Capacidad del buffer de recepción (<see cref="int.MaxValue"/> si es ilimitado).</summary>
-    public int ReceptionBufferCapacity => _receptionBuffer.Capacity;
+    /// <summary>Pedidos pendientes de asignación en todos los orígenes.</summary>
+    public int QueuedOrderCount
+    {
+        get
+        {
+            int total = -_stale;
+            for (int i = 0; i < _origins.Length; i++)
+                total += _origins[i].Buffer.Count + _origins[i].Heap.Count;
+            return total;
+        }
+    }
 
-    /// <summary>Memoria aproximada del buffer de recepción, en bytes.</summary>
-    public long ReceptionBufferMemoryBytes => _receptionBuffer.EstimatedMemoryBytes;
+    /// <summary>Pedidos que esperan en los buffers de recepción (incluye los aún no descartados).</summary>
+    public int ReceptionBufferCount
+    {
+        get
+        {
+            int total = 0;
+            for (int i = 0; i < _origins.Length; i++) total += _origins[i].Buffer.Count;
+            return total;
+        }
+    }
+
+    /// <summary>Capacidad del buffer de recepción de cada origen (<see cref="int.MaxValue"/> si es ilimitado).</summary>
+    public int ReceptionBufferCapacity => _origins[0].Buffer.Capacity;
+
+    /// <summary>Memoria aproximada de los buffers de recepción, en bytes.</summary>
+    public long ReceptionBufferMemoryBytes
+    {
+        get
+        {
+            long total = 0;
+            for (int i = 0; i < _origins.Length; i++) total += _origins[i].Buffer.EstimatedMemoryBytes;
+            return total;
+        }
+    }
 
     /// <summary>Implementación del buffer de recepción que está en uso.</summary>
     public ReceptionBufferKind ReceptionKind => _receptionKind;
 
-    /// <summary>Pedidos en el buffer de recepción, del más antiguo al más reciente (sin cancelados).</summary>
-    public Order[] GetReceptionSnapshot() => LiveOnly(_receptionBuffer.ToArray());
-
-    /// <summary>Cuántos pedidos esperan en la cola de prioridad y en el buffer, por prioridad (sin cancelados).</summary>
-    public (int Express, int Standard) GetPendingByPriority()
+    /// <summary>Pedidos en los buffers de recepción, del más antiguo al más reciente.</summary>
+    public Order[] GetReceptionSnapshot()
     {
-        int express = 0, standard = 0;
-        Order[] heap = LiveOnly(_dispatchQueue.ToArray());
-        Order[] buffer = LiveOnly(_receptionBuffer.ToArray());
-        for (int i = 0; i < heap.Length; i++)   Count(heap[i]);
-        for (int i = 0; i < buffer.Length; i++) Count(buffer[i]);
-        return (express, standard);
-
-        void Count(Order o)
+        Order[] all = new Order[ReceptionBufferCount];
+        int count = 0;
+        for (int o = 0; o < _origins.Length; o++)
         {
-            if (o.Priority == ShipmentPriority.Express) express++; else standard++;
+            Order[] items = LiveOnly(_origins[o].Buffer.ToArray());
+            for (int i = 0; i < items.Length; i++)
+            {
+                int k = count++;
+                for (; k > 0 && all[k - 1].OrderId > items[i].OrderId; k--) all[k] = all[k - 1];
+                all[k] = items[i];
+            }
         }
+        Order[] result = new Order[count];
+        for (int i = 0; i < count; i++) result[i] = all[i];
+        return result;
     }
 
-    /// <summary>Recibe un pedido; si el buffer estático está lleno lo vacía antes hacia la cola de prioridad.</summary>
+    /// <summary>Cuántos pedidos pendientes hay por prioridad.</summary>
+    public (int Express, int Standard) GetPendingByPriority()
+    {
+        Order[] pending = GetDispatchOrder();
+        int express = 0;
+        for (int i = 0; i < pending.Length; i++)
+            if (pending[i].Priority == ShipmentPriority.Express) express++;
+        return (express, pending.Length - express);
+    }
+
+    /// <summary>Recibe un pedido en el buffer de su origen; si está lleno lo vacía antes hacia la cola.</summary>
     public void Receive(Order order)
     {
-        if (_receptionBuffer.IsFull)
-            FlushReceptionBuffer();
-        _receptionBuffer.Enqueue(order);
+        OriginQueue queue = QueueOf(order.OriginNodeId);
+        if (queue.Buffer.IsFull)
+            Flush(queue);
+        queue.Buffer.Enqueue(order);
         order.IsQueued = true;
     }
 
-    /// <summary>
-    /// Pasa los pedidos del buffer de recepción a la cola de prioridad, en orden de llegada.
-    /// Los pedidos cancelados por Undo se descartan en el trayecto.
-    /// </summary>
-    /// <returns>Cuántos pedidos vivos se movieron a la cola de prioridad.</returns>
+    /// <summary>Pasa los pedidos de los buffers a sus colas de prioridad, en orden de llegada.</summary>
+    /// <returns>Cuántos pedidos vivos se movieron.</returns>
     public int FlushReceptionBuffer()
     {
         int moved = 0;
-        while (!_receptionBuffer.IsEmpty)
+        for (int i = 0; i < _origins.Length; i++) moved += Flush(_origins[i]);
+        return moved;
+    }
+
+    private int Flush(OriginQueue queue)
+    {
+        int moved = 0;
+        while (!queue.Buffer.IsEmpty)
         {
-            Order order = _receptionBuffer.Dequeue();
+            Order order = queue.Buffer.Dequeue();
             order.IsQueued = false;
-            if (order.Status == OrderStatus.Cancelled)
+            if (order.Status != OrderStatus.Pending)
             {
-                _cancelledPending--;
+                _stale--;
                 continue;
             }
 
@@ -114,31 +189,23 @@ internal sealed class DispatchCoordinator
         return moved;
     }
 
-    /// <summary>Encola en el heap con su prioridad y el número de pedido como desempate FIFO.</summary>
-    public void Requeue(Order order)
+    /// <summary>Encola en el heap de su origen, con el número de pedido como desempate FIFO.</summary>
+    private void Requeue(Order order)
     {
-        DispatchOrderKey.EnqueueInto(_dispatchQueue, order);
+        DispatchOrderKey.EnqueueInto(QueueOf(order.OriginNodeId).Heap, order);
         order.IsQueued = true;
     }
 
-    private Order DequeueFromHeap()
-    {
-        Order order = _dispatchQueue.Dequeue();
-        order.IsQueued = false;
-        return order;
-    }
-
-    /// <summary>Marca que un pedido pendiente se canceló y sigue dentro del buffer o del heap (borrado perezoso).</summary>
-    public void MarkPendingCancelled() => _cancelledPending++;
+    /// <summary>Marca que un pedido dejó de estar pendiente pero su entrada sigue en un buffer o heap.</summary>
+    public void MarkStale() => _stale++;
 
     /// <summary>
-    /// Restaura un pedido pendiente cuya cancelación se deshace: si su entrada marcada sigue en el buffer o en
-    /// el heap basta quitar la marca; si ya se había descartado, se reencola con su secuencia original.
-    /// O(1) en el primer caso y O(log n) en el segundo.
+    /// Devuelve a la cola un pedido que volvió a Pendiente: si su entrada sigue dentro basta quitar la marca;
+    /// si ya salió, se reencola con su secuencia original. O(1) u O(log n).
     /// </summary>
-    public void RestoreCancelledPending(Order order)
+    public void ReturnToQueue(Order order)
     {
-        if (order.IsQueued) _cancelledPending--;
+        if (order.IsQueued) _stale--;
         else Requeue(order);
     }
 
@@ -146,67 +213,74 @@ internal sealed class DispatchCoordinator
     {
         int live = 0;
         for (int i = 0; i < orders.Length; i++)
-            if (orders[i].Status != OrderStatus.Cancelled) live++;
+            if (orders[i].Status == OrderStatus.Pending) live++;
 
         Order[] result = new Order[live];
         int index = 0;
         for (int i = 0; i < orders.Length; i++)
-            if (orders[i].Status != OrderStatus.Cancelled) result[index++] = orders[i];
+            if (orders[i].Status == OrderStatus.Pending) result[index++] = orders[i];
         return result;
     }
 
     /// <summary>
-    /// Cambia el buffer de recepción por otro de la implementación indicada, migrando en orden FIFO los pedidos
-    /// que esperan. Los pedidos cancelados que seguían dentro se descartan en el trayecto. Si los pedidos vivos no
-    /// caben en el buffer estático, se rechaza el cambio y todo queda como estaba. Complejidad: O(n).
+    /// Cambia los buffers de recepción por otros de la implementación indicada, migrando en orden FIFO los
+    /// pedidos que esperan. Si los de algún origen no caben en el estático, se rechaza el cambio. O(n).
     /// </summary>
     public BufferSwitchResult SwitchReceptionBuffer(ReceptionBufferKind kind)
     {
         if (kind == _receptionKind)
             return new BufferSwitchResult(true, 0, "Ese buffer ya está en uso.");
 
-        Order[] waiting = LiveOnly(_receptionBuffer.ToArray());
-        IReceivingBuffer<Order> replacement = CreateBuffer(kind);
-
-        if (waiting.Length > replacement.Capacity)
-            return new BufferSwitchResult(false, 0,
-                $"No se puede pasar al buffer estático: hay {waiting.Length} pedidos esperando y solo caben " +
-                $"{replacement.Capacity}. Asigne pedidos para vaciar el buffer o conserve el dinámico.");
-
-        // Se desmarca todo el buffer viejo y se vuelve a marcar solo lo que migra
-        Order[] previous = _receptionBuffer.ToArray();
-        for (int i = 0; i < previous.Length; i++)
-            previous[i].IsQueued = false;
-        for (int i = 0; i < waiting.Length; i++)
+        for (int o = 0; o < _origins.Length; o++)
         {
-            replacement.Enqueue(waiting[i]);
-            waiting[i].IsQueued = true;
+            int waiting = LiveOnly(_origins[o].Buffer.ToArray()).Length;
+            int capacity = CreateBuffer(kind).Capacity;
+            if (waiting > capacity)
+                return new BufferSwitchResult(false, 0,
+                    $"No se puede pasar al buffer estático: hay {waiting} pedidos esperando y solo caben " +
+                    $"{capacity}. Asigne pedidos para vaciar el buffer o conserve el dinámico.");
         }
 
-        // Los cancelados que seguían en el buffer viejo ya no ocupan lugar: se descuentan del borrado perezoso
-        _cancelledPending -= _receptionBuffer.Count - waiting.Length;
-        _receptionBuffer = replacement;
+        int moved = 0;
+        for (int o = 0; o < _origins.Length; o++)
+        {
+            Order[] previous = _origins[o].Buffer.ToArray();
+            Order[] waiting = LiveOnly(previous);
+            IReceivingBuffer<Order> replacement = CreateBuffer(kind);
+            for (int i = 0; i < previous.Length; i++)
+                previous[i].IsQueued = false;
+            for (int i = 0; i < waiting.Length; i++)
+            {
+                replacement.Enqueue(waiting[i]);
+                waiting[i].IsQueued = true;
+            }
+            _stale -= previous.Length - waiting.Length;
+            _origins[o].Buffer = replacement;
+            moved += waiting.Length;
+        }
         _receptionKind = kind;
 
         string name = kind == ReceptionBufferKind.Static ? "estático (cola circular)" : "dinámico (cola enlazada)";
-        return new BufferSwitchResult(true, waiting.Length,
-            $"Buffer {name} en uso. Se migraron {waiting.Length} pedido(s) en orden FIFO.");
+        return new BufferSwitchResult(true, moved,
+            $"Buffer {name} en uso. Se migraron {moved} pedido(s) en orden FIFO.");
     }
 
-    /// <summary>
-    /// Memoria estimada, en bytes, que ocuparía el buffer de la implementación indicada con los pedidos que
-    /// esperan ahora. El estático reserva su capacidad completa; el dinámico paga un nodo por pedido. O(n).
-    /// </summary>
+    /// <summary>Memoria estimada, en bytes, que ocuparían los buffers de la implementación indicada. O(n).</summary>
     public long EstimateReceptionMemoryBytes(ReceptionBufferKind kind)
     {
         if (kind == _receptionKind)
-            return _receptionBuffer.EstimatedMemoryBytes;
+            return ReceptionBufferMemoryBytes;
 
-        Order[] waiting = LiveOnly(_receptionBuffer.ToArray());
-        IReceivingBuffer<Order> sample = CreateBuffer(kind);
-        for (int i = 0; i < waiting.Length && !sample.IsFull; i++)
-            sample.Enqueue(waiting[i]);
-        return sample.EstimatedMemoryBytes;
+        long total = 0;
+        for (int o = 0; o < _origins.Length; o++)
+        {
+            Order[] waiting = LiveOnly(_origins[o].Buffer.ToArray());
+            IReceivingBuffer<Order> sample = CreateBuffer(kind);
+            for (int i = 0; i < waiting.Length && !sample.IsFull; i++)
+                sample.Enqueue(waiting[i]);
+            total += sample.EstimatedMemoryBytes;
+        }
+        return total;
     }
 
     private IReceivingBuffer<Order> CreateBuffer(ReceptionBufferKind kind) =>
@@ -215,68 +289,53 @@ internal sealed class DispatchCoordinator
             : new LinkedQueueBuffer<Order>(memory: _bufferMemory);
 
     /// <summary>
-    /// Siguiente pedido vivo en salir, sin sacarlo de las estructuras. Descarta los cancelados del frente del
-    /// heap y también mira el buffer de recepción, porque se vacía hacia la cola antes de cada asignación.
-    /// Complejidad: O(b) con b pedidos en el buffer, más O(log n) amortizado por cada cancelado descartado.
+    /// Pedidos pendientes en el orden real de salida, de un origen o de todos; las colas no se modifican.
+    /// Complejidad: O(n log n).
     /// </summary>
-    /// <returns>El pedido, o <c>null</c> si la cola está vacía.</returns>
-    public Order? PeekNextPending()
+    public Order[] GetDispatchOrder(int? originNodeId = null)
     {
-        while (!_dispatchQueue.IsEmpty && _dispatchQueue.Peek().Status == OrderStatus.Cancelled)
+        MinHeapPriorityQueue<Order> copy = new(Math.Max(1, _config.InitialHeapCapacity));
+        for (int o = 0; o < _origins.Length; o++)
         {
-            DequeueFromHeap();
-            _cancelledPending--;
+            if (originNodeId is { } wanted && _origins[o].NodeId != wanted) continue;
+            EnqueueCopy(_origins[o].Heap.ToArray());
+            EnqueueCopy(_origins[o].Buffer.ToArray());
         }
-
-        Order? best = _dispatchQueue.IsEmpty ? null : _dispatchQueue.Peek();
-        Order[] buffered = _receptionBuffer.ToArray();
-        for (int i = 0; i < buffered.Length; i++)
-        {
-            Order candidate = buffered[i];
-            if (candidate.Status == OrderStatus.Cancelled) continue;
-            if (best is null || DispatchOrderKey.LeavesBefore(candidate, best)) best = candidate;
-            buffered[i] = default!;
-        }
-        return best;
-    }
-
-    /// <summary>
-    /// Pedidos vivos de la cola en el orden real de salida. Copia el arreglo del heap (más los pedidos que
-    /// siguen en el buffer de recepción) en un heap temporal y los extrae en orden; la cola real no se
-    /// modifica. Complejidad: O(n log n).
-    /// </summary>
-    public Order[] GetDispatchOrder()
-    {
-        Order[] heap = LiveOnly(_dispatchQueue.ToArray());
-        Order[] buffer = LiveOnly(_receptionBuffer.ToArray());
-
-        MinHeapPriorityQueue<Order> copy = new(Math.Max(1, heap.Length + buffer.Length));
-        for (int i = 0; i < heap.Length; i++)   EnqueueCopy(heap[i]);
-        for (int i = 0; i < buffer.Length; i++) EnqueueCopy(buffer[i]);
 
         Order[] ordered = new Order[copy.Count];
         for (int i = 0; i < ordered.Length; i++)
             ordered[i] = copy.Dequeue();
         return ordered;
 
-        void EnqueueCopy(Order order) => DispatchOrderKey.EnqueueInto(copy, order);
+        void EnqueueCopy(Order[] orders)
+        {
+            Order[] live = LiveOnly(orders);
+            for (int i = 0; i < live.Length; i++) DispatchOrderKey.EnqueueInto(copy, live[i]);
+        }
     }
 
-    /// <summary>Asigna el turno 1, 2, 3… a los pedidos de la cola en su orden de salida. O(q log q).</summary>
+    /// <summary>Siguiente pedido en salir, de un origen o de todos, o <c>null</c> si no hay.</summary>
+    public Order? PeekNextPending(int? originNodeId = null)
+    {
+        Order[] pending = GetDispatchOrder(originNodeId);
+        return pending.Length == 0 ? null : pending[0];
+    }
+
+    /// <summary>Asigna el turno 1, 2, 3… a los pedidos de cada origen en su orden de salida. O(q log q).</summary>
     public void AssignDispatchTurns()
     {
-        Order[] ordered = GetDispatchOrder();
-        for (int i = 0; i < ordered.Length; i++)
-            ordered[i].DispatchTurn = i + 1;
+        for (int o = 0; o < _origins.Length; o++)
+        {
+            Order[] ordered = GetDispatchOrder(_origins[o].NodeId);
+            for (int i = 0; i < ordered.Length; i++)
+                ordered[i].DispatchTurn = i + 1;
+        }
     }
 
-    /// <summary>
-    /// Peso del pedido pendiente más ligero, o <c>null</c> si no hay pendientes. Complejidad: O(n log n)
-    /// por el orden de salida.
-    /// </summary>
-    public double? GetLightestPendingWeightKg()
+    /// <summary>Peso del pedido pendiente más ligero (de un origen o de todos), o <c>null</c> si no hay.</summary>
+    public double? GetLightestPendingWeightKg(int? originNodeId = null)
     {
-        Order[] pending = GetDispatchOrder();
+        Order[] pending = GetDispatchOrder(originNodeId);
         double? lightest = null;
         for (int i = 0; i < pending.Length; i++)
         {
@@ -286,126 +345,100 @@ internal sealed class DispatchCoordinator
         return lightest;
     }
 
-    /// <summary>Lo que dejó la revisión de candidatos de la cola en una llamada a <see cref="AssignNextOrder"/>.</summary>
-    private sealed class CandidateScan
-    {
-        public Order[] Skipped = new Order[4];   // no cupieron o no tienen camino: regresan a la cola
-        public int SkippedCount;
-        public int UnreachableCount;             // de los saltados, los que no tienen camino
-        public Order? Assigned;
-        public Vehicle? Vehicle;
-        public bool SawLiveOrder;
-        public bool SawReachableOrder;
-
-        public int NotFittingCount => SkippedCount - UnreachableCount;
-
-        public void Skip(Order candidate)
-        {
-            if (SkippedCount == Skipped.Length)
-            {
-                Order[] expanded = new Order[Skipped.Length * 2];
-                for (int i = 0; i < SkippedCount; i++) expanded[i] = Skipped[i];
-                Skipped = expanded;
-            }
-            Skipped[SkippedCount++] = candidate;
-        }
-    }
-
     /// <summary>
-    /// Asigna el siguiente pedido a un vehículo: saca candidatos de la cola de prioridad (Express primero,
-    /// y FIFO entre iguales) y carga en el vehículo de mejor ajuste al primero que quepa, pasándolo a
-    /// <see cref="OrderStatus.Assigned"/>. Salta los pedidos cuyo destino no tiene camino desde el depósito en
-    /// ese momento (Dijkstra, una sola vez por llamada). Los candidatos que no cupieron o no tienen camino
-    /// regresan a la cola con su secuencia original, así que conservan su turno. Los pedidos cancelados se
-    /// descartan al salir del heap. El pedido asignado todavía no va en ruta: eso ocurre al dar salida al vehículo.
+    /// Carga en el vehículo un viaje desde el centro donde está. El destino de referencia es el del pedido
+    /// pendiente más urgente de ese origen con camino (o el que ya traía el vehículo); se calcula el camino
+    /// mínimo con Dijkstra y suben, en orden de prioridad y mientras quepan, solo los pedidos cuyo destino está
+    /// en él. Con <paramref name="selectedOrderIds"/> solo se consideran esos. Todo lo cargado queda como una
+    /// sola acción en la auditoría. Complejidad: O((V + E) log V + n log n).
     /// </summary>
-    /// <remarks>Complejidad: O((V + E) log V + k · (log n + v · p)), con k candidatos revisados.</remarks>
-    /// <returns>Qué pedido se asignó y a qué vehículo, o el motivo por el que no se asignó nada.</returns>
-    public AssignmentResult AssignNextOrder()
+    /// <exception cref="KeyNotFoundException">Si no existe el vehículo.</exception>
+    public TripResult LoadTrip(string vehicleId, int[]? selectedOrderIds = null)
     {
-        FlushReceptionBuffer();
+        Vehicle vehicle = _fleet.FindById(vehicleId)
+            ?? throw new KeyNotFoundException($"No existe el vehículo {vehicleId}.");
 
-        // Atajos O(v): sin pedidos, o con la flota sin cupo, no hace falta vaciar la cola para probar
-        if (QueuedOrderCount == 0)
-            return new AssignmentResult(AssignmentOutcome.NoPendingOrders);
-        if (_fleet.AllOnRoute())
-            return new AssignmentResult(AssignmentOutcome.AllVehiclesOnRoute);
-        if (!_fleet.HasFreeSlot())
-            return new AssignmentResult(AssignmentOutcome.NothingFits, SkippedCount: QueuedOrderCount);
+        if (vehicle.Status != VehicleStatus.Disponible)
+            return new TripResult(TripOutcome.VehicleNotAvailable, vehicle);
+        int origin = vehicle.CurrentNodeId;
+        if (!IsOrigin(origin))
+            return new TripResult(TripOutcome.VehicleNotAtCenter, vehicle);
+        if (selectedOrderIds is { Length: 0 })
+            return new TripResult(TripOutcome.NothingSelected, vehicle);
 
-        // Un solo Dijkstra desde el depósito sirve para todos los candidatos de esta llamada
-        DijkstraRouter.DijkstraResult fromDepot = _planner.ComputeFromDepot();
+        Order[] pending = GetDispatchOrder(origin);
+        if (pending.Length == 0)
+            return new TripResult(TripOutcome.NoPendingOrders, vehicle);
 
-        CandidateScan scan = ScanCandidates(fromDepot);
-        RestoreSkipped(scan);
+        int destination = vehicle.TripDestinationNodeId;
+        if (destination >= 0 && _planner.PathBetween(origin, destination).Length == 0) destination = -1;
+        for (int i = 0; destination < 0 && i < pending.Length; i++)
+            if (_planner.PathBetween(origin, pending[i].DestinationNodeId).Length > 0)
+                destination = pending[i].DestinationNodeId;
+        if (destination < 0)
+            return new TripResult(TripOutcome.OnlyUnreachableOrders, vehicle, Unreachable: pending.Length);
 
-        if (scan.Assigned is null || scan.Vehicle is null)
-            return NothingAssigned(scan);
-        return CommitAssignment(scan.Assigned, scan.Vehicle, scan);
-    }
+        int[] path = _planner.PathBetween(origin, destination);
+        bool[] reachable = _planner.GetReachability(origin);
 
-    /// <summary>Saca candidatos del heap hasta que uno quepa en algún vehículo; descarta los cancelados.</summary>
-    private CandidateScan ScanCandidates(DijkstraRouter.DijkstraResult fromDepot)
-    {
-        CandidateScan scan = new();
-
-        while (!_dispatchQueue.IsEmpty)
+        Order[] loaded = new Order[pending.Length];
+        int count = 0, offPath = 0, notFitting = 0, unreachable = 0;
+        for (int i = 0; i < pending.Length; i++)
         {
-            Order candidate = DequeueFromHeap();
-            if (candidate.Status == OrderStatus.Cancelled)
-            {
-                _cancelledPending--;
-                continue;
-            }
-
-            scan.SawLiveOrder = true;
-            if (RoutePlanner.IsReachable(fromDepot, candidate.DestinationNodeId))
-            {
-                scan.SawReachableOrder = true;
-                Vehicle? vehicle = _loadAssigner.Assign(_fleet, candidate);
-                if (vehicle is not null)
-                {
-                    scan.Assigned = candidate;
-                    scan.Vehicle = vehicle;
-                    break;
-                }
-            }
+            Order order = pending[i];
+            if (selectedOrderIds is not null && Array.IndexOf(selectedOrderIds, order.OrderId) < 0) continue;
+            if (order.DestinationNodeId < 0 || order.DestinationNodeId >= reachable.Length || !reachable[order.DestinationNodeId])
+                unreachable++;
+            else if (Array.IndexOf(path, order.DestinationNodeId) < 0)
+                offPath++;
+            else if (!vehicle.TryLoadOrder(order))
+                notFitting++;
             else
-            {
-                scan.UnreachableCount++;
-            }
-
-            scan.Skip(candidate);
+                loaded[count++] = order;
         }
-        return scan;
-    }
 
-    /// <summary>Los que no cupieron o no tienen camino recuperan su lugar original (la secuencia es el número de pedido).</summary>
-    private void RestoreSkipped(CandidateScan scan)
-    {
-        for (int i = 0; i < scan.SkippedCount; i++)
+        if (count == 0)
         {
-            Requeue(scan.Skipped[i]);
-            scan.Skipped[i] = default!;
+            TripOutcome outcome = notFitting > 0 ? TripOutcome.NothingFits
+                                : offPath > 0 ? TripOutcome.NoneOnPath
+                                : unreachable > 0 ? TripOutcome.OnlyUnreachableOrders
+                                : TripOutcome.NoPendingOrders;
+            return new TripResult(outcome, vehicle, null, destination, path, offPath, notFitting, unreachable);
         }
+
+        Order[] taken = new Order[count];
+        AuditRecord[] records = new AuditRecord[count];
+        int previousDestination = vehicle.TripDestinationNodeId;
+        vehicle.TripDestinationNodeId = destination;
+        for (int i = 0; i < count; i++)
+        {
+            taken[i] = loaded[i];
+            taken[i].ChangeStatus(OrderStatus.Assigned);
+            records[i] = new AuditRecord(AuditAction.OrderAssigned, taken[i], $"Asignado → {vehicle.VehicleId}",
+                                         OrderStatus.Pending, vehicle)
+                         { TripDestinationNodeId = previousDestination };
+        }
+        RemoveFromQueue(QueueOf(origin), taken);
+        _audit.Push(AuditRecord.Batch(records, vehicle));
+
+        return new TripResult(TripOutcome.Loaded, vehicle, taken, destination, path, offPath, notFitting, unreachable);
     }
 
-    private static AssignmentResult NothingAssigned(CandidateScan scan)
+    /// <summary>Saca del buffer y del heap del origen los pedidos recién cargados. O(n log n).</summary>
+    private void RemoveFromQueue(OriginQueue queue, Order[] taken)
     {
-        AssignmentOutcome outcome = !scan.SawLiveOrder ? AssignmentOutcome.NoPendingOrders
-                                  : !scan.SawReachableOrder ? AssignmentOutcome.OnlyUnreachableOrders
-                                  : AssignmentOutcome.NothingFits;
-        return new AssignmentResult(outcome, SkippedCount: scan.NotFittingCount, UnreachableCount: scan.UnreachableCount);
-    }
-
-    private AssignmentResult CommitAssignment(Order assigned, Vehicle vehicle, CandidateScan scan)
-    {
-        OrderStatus previousStatus = assigned.Status;
-        assigned.ChangeStatus(OrderStatus.Assigned);
-
-        _audit.Push(new AuditRecord(AuditAction.OrderAssigned, assigned,
-                                    $"Asignado → {vehicle.VehicleId}", previousStatus, vehicle));
-        return new AssignmentResult(AssignmentOutcome.Assigned, assigned, vehicle,
-                                    scan.NotFittingCount, scan.UnreachableCount);
+        // Los recién cargados ya no están pendientes: se retiran sin tocar la cuenta del borrado perezoso
+        _stale += taken.Length;
+        Flush(queue);
+        Order[] keep = new Order[queue.Heap.Count];
+        int count = 0;
+        while (!queue.Heap.IsEmpty)
+        {
+            Order order = queue.Heap.Dequeue();
+            order.IsQueued = false;
+            if (order.Status == OrderStatus.Pending) keep[count++] = order;
+            else _stale--;
+        }
+        for (int i = 0; i < count; i++) Requeue(keep[i]);
     }
 }

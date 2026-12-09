@@ -20,8 +20,61 @@ public sealed class Vehicle
     /// </summary>
     public DeliveryRoute? ActiveRoute { get; internal set; }
 
-    public Vehicle(string vehicleId, string licensePlate, double maxWeightKg, int maxOrderCount)
+    /// <summary>Estado actual del vehículo.</summary>
+    public VehicleStatus Status { get; private set; } = VehicleStatus.Disponible;
+
+    /// <summary>Nodo donde está el vehículo; mientras va en ruta, el nodo del que salió.</summary>
+    public int CurrentNodeId { get; internal set; }
+
+    /// <summary>Destino de referencia del viaje que se está cargando, o -1 si no hay carga.</summary>
+    internal int TripDestinationNodeId { get; set; } = -1;
+
+    /// <summary>Cambia el estado validando la transición con <see cref="VehicleStatusRules"/>. O(1).</summary>
+    /// <exception cref="InvalidOperationException">Si la transición no es válida.</exception>
+    public void ChangeStatus(VehicleStatus next)
     {
+        if (!VehicleStatusRules.IsValidTransition(Status, next))
+            throw new InvalidOperationException(
+                $"{VehicleId} no puede pasar de «{VehicleStatusRules.NameOf(Status)}» a «{VehicleStatusRules.NameOf(next)}».");
+        Status = next;
+    }
+
+    /// <summary>Sale a ruta con la hoja indicada. O(1).</summary>
+    internal void Depart(DeliveryRoute route)
+    {
+        ChangeStatus(VehicleStatus.EnRuta);
+        ActiveRoute = route;
+        TripDestinationNodeId = -1;
+    }
+
+    /// <summary>Termina la ruta: queda disponible en el último nodo visitado. O(1).</summary>
+    internal void CompleteRoute()
+    {
+        if (ActiveRoute is null) return;
+        CurrentNodeId = ActiveRoute.Nodes[^1];
+        ActiveRoute = null;
+        ChangeStatus(VehicleStatus.Disponible);
+    }
+
+    /// <summary>Reversión de <see cref="CompleteRoute"/>, de uso exclusivo del Undo. O(1).</summary>
+    internal void RestoreRoute(DeliveryRoute route)
+    {
+        ActiveRoute = route;
+        CurrentNodeId = route.Nodes[0];
+        Status = VehicleStatus.EnRuta;
+    }
+
+    /// <summary>Reversión de <see cref="Depart"/>, de uso exclusivo del Undo. O(1).</summary>
+    internal void CancelDeparture(int tripDestinationNodeId)
+    {
+        ActiveRoute = null;
+        TripDestinationNodeId = tripDestinationNodeId;
+        Status = VehicleStatus.Disponible;
+    }
+
+    public Vehicle(string vehicleId, string licensePlate, double maxWeightKg, int maxOrderCount, int startNodeId = 0)
+    {
+        CurrentNodeId = startNodeId;
         VehicleId = vehicleId;
         LicensePlate = licensePlate;
         MaxWeightKg = maxWeightKg;
@@ -83,6 +136,7 @@ public sealed class Vehicle
         Order order = AssignedOrders[--AssignedOrderCount];
         AssignedOrders[AssignedOrderCount] = default!;
         order.AssignedVehicle = null;
+        if (AssignedOrderCount == 0) TripDestinationNodeId = -1;
         return order;
     }
 
@@ -105,6 +159,7 @@ public sealed class Vehicle
 
         AssignedOrders[--AssignedOrderCount] = default!;
         order.AssignedVehicle = null;
+        if (AssignedOrderCount == 0) TripDestinationNodeId = -1;
         return true;
     }
 

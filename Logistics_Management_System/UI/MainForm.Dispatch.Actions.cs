@@ -48,6 +48,7 @@ public sealed partial class MainForm
             ? ShipmentPriority.Express
             : ShipmentPriority.Standard;
 
+        int origin = _service.GetDistributionCenters()[_cmbOrderOrigin.SelectedIndex];
         try
         {
             LogisticsNode destination = _deliveryPoints[_cmbDeliveryPoint.SelectedIndex];
@@ -58,14 +59,16 @@ public sealed partial class MainForm
                 trackingNumber: tracking,
                 description:    _txtDescription.Text.Trim(),
                 weightKg:       weight,
-                priority:       priority);
+                priority:       priority,
+                originNodeId:   origin);
 
             ClearRegistrationForm();   // el formulario sigue abierto para capturar otro envío
-            bool reachable = _service.IsReachableFromDepot(destination.NodeId);
+            bool reachable = _service.GetReachability(origin)[destination.NodeId];
+            _cmbTripOrigin.SelectedIndex = _cmbOrderOrigin.SelectedIndex;   // para ver el pedido recién creado
             FinishAction(reachable
                     ? $"Envío registrado: pedido #{order.OrderId}, guía {order.Packages[0].TrackingNumber}, " +
                       $"prioridad {Theme.PriorityText(priority).ToLower()}."
-                    : $"Registrado. {destination.Name} no tiene camino desde el depósito; el pedido se quedará " +
+                    : $"Registrado. {destination.Name} no tiene camino desde {NodeName(origin)}; el pedido se quedará " +
                       "pendiente hasta que exista una ruta. Reabra un tramo en Rutas para conectarlo.",
                 reachable ? Tone.Success : Tone.Warn, order.OrderId);
         }
@@ -83,95 +86,74 @@ public sealed partial class MainForm
         }
     }
 
+    private int TripOrigin => _service.GetDistributionCenters()[_cmbTripOrigin.SelectedIndex];
+
+    private Vehicle? SelectedVehicle() =>
+        _cmbVehicle.SelectedIndex < 0 ? null : _service.Fleet.FindById((string)_cmbVehicle.SelectedItem!);
+
+    private void ChangeTripOrigin()
+    {
+        if (_dgvOrders is null) return;
+        HideResult();
+        _dgvOrders.ClearSelection();
+        RefreshOrdersGrid();
+        UpdateQueueStatus();
+    }
+
     private void BtnAssign_Click(object? sender, EventArgs e)
     {
-        AssignmentResult result = _service.AssignNextOrder();
+        if (SelectedVehicle() is not { } vehicle) return;
+        int[] selected = SelectedOrderIds();
+        TripResult result = _service.LoadTrip(vehicle.VehicleId, selected.Length == 0 ? null : selected);
 
-        string extra = string.Empty;
-        if (result.UnreachableCount > 0)
-            extra += $" Se omitieron {result.UnreachableCount} pedido(s) sin camino desde el depósito; conservan su turno.";
-        if (result.Success && result.SkippedCount > 0)
-            extra += $" {result.SkippedCount} pedido(s) no cupieron y conservan su turno.";
-
-        switch (result.Outcome)
+        if (!result.Success)
         {
-            case AssignmentOutcome.Assigned:
-                FinishAction($"Pedido #{result.Order!.OrderId} de {result.Order.Customer.FullName}, " +
-                             $"guía {result.Order.Packages[0].TrackingNumber}, asignado a {result.Vehicle!.VehicleId}." + extra,
-                             Tone.Success, result.Order.OrderId);
-                break;
-            case AssignmentOutcome.AllVehiclesOnRoute:
-                FinishAction(AllOnRouteMessage(), Tone.Warn);
-                break;
-            case AssignmentOutcome.NothingFits:
-                FinishAction(NothingFitsMessage() + extra, Tone.Warn);
-                PreselectDepartVehicle();
-                break;
-            case AssignmentOutcome.OnlyUnreachableOrders:
-                FinishAction($"Los {result.UnreachableCount} pedido(s) que quedan no tienen camino desde el depósito. " +
-                             "Reabra un tramo en Rutas para conectarlos o cancélelos.", Tone.Warn);
-                break;
-            default:
-                FinishAction("No hay pedidos pendientes. Registre un envío con “+ Nuevo envío”.", Tone.Warn);
-                break;
+            ShowResult(TripFailureMessage(result), Tone.Warn);
+            return;
         }
+
+        int[] loaded = Ids(result.Loaded);
+        string omitted = string.Empty;
+        void Count(int n, string why)
+        {
+            if (n > 0) omitted += (omitted.Length == 0 ? "" : ", ") + $"{n} {why}";
+        }
+        Count(result.OffPath, "fuera del camino");
+        Count(result.NotFitting, "sin cupo de peso o de pedidos");
+        Count(result.Unreachable, "sin camino");
+        int notPending = 0;
+        foreach (int id in selected)
+            if (Array.IndexOf(loaded, id) < 0 && _service.FindOrderById(id) is { Status: not OrderStatus.Pending })
+                notPending++;
+        Count(notPending, "que no estaban pendientes");
+
+        FinishAction($"{Plural(loaded.Length, "pedido asignado", "pedidos asignados")} a {vehicle.VehicleId}, " +
+                     $"viaje hacia {NodeName(result.Destination)}." +
+                     (omitted.Length > 0 ? $" Se omitieron: {omitted}." : string.Empty), Tone.Success, loaded);
     }
 
-    /// <summary>Deja elegido en el combo el vehículo al que conviene darle salida, para que «Salida» quede a un clic.</summary>
-    private void PreselectDepartVehicle()
+    private static int[] Ids(Order[] orders)
     {
-        if (_service.GetVehicleReadyToDepart() is not { } vehicle) return;
-        for (int i = 0; i < _service.Fleet.Count; i++)
-            if (_service.Fleet[i].VehicleId == vehicle.VehicleId)
-            {
-                _cmbVehicle.SelectedIndex = i;
-                return;
-            }
-    }
-
-    /// <summary>Reescribe los textos del combo de vehículos conservando la selección.</summary>
-    private void RefreshVehicleCombo()
-    {
-        int selected = _cmbVehicle.SelectedIndex;
-        _refreshingVehicleCombo = true;
-        try
-        {
-            for (int i = 0; i < _service.Fleet.Count; i++)
-            {
-                string text = VehicleItemText(_service.Fleet[i]);
-                if ((string?)_cmbVehicle.Items[i] != text) _cmbVehicle.Items[i] = text;
-            }
-            if (_cmbVehicle.SelectedIndex != selected) _cmbVehicle.SelectedIndex = selected;
-        }
-        finally { _refreshingVehicleCombo = false; }
+        int[] ids = new int[orders.Length];
+        for (int i = 0; i < ids.Length; i++) ids[i] = orders[i].OrderId;
+        return ids;
     }
 
     private void BtnDepart_Click(object? sender, EventArgs e)
     {
-        string vehicleId = _service.Fleet[_cmbVehicle.SelectedIndex].VehicleId;
+        if (SelectedVehicle() is not { } vehicle) return;
+        string vehicleId = vehicle.VehicleId;
         try
         {
             DepartureResult result = _service.DepartVehicle(vehicleId);
-
+            string returned = result.Returned.Length == 0 ? string.Empty
+                : $" {result.Returned.Length} pedido(s) quedaron fuera del camino y volvieron a la cola.";
             string sheet = _service.BuildRouteSheet(result.Route);
-            if (result.Unreachable.Length > 0)
-            {
-                string ids = "";
-                for (int i = 0; i < result.Unreachable.Length; i++)
-                    ids += (i == 0 ? "" : ", ") + "#" + result.Unreachable[i].OrderId;
-                sheet += $"{Environment.NewLine}{Environment.NewLine}Sin camino (siguen asignados al vehículo): {ids}";
-            }
-
-            int[] departed = new int[result.Route.Orders.Length];
-            for (int i = 0; i < departed.Length; i++) departed[i] = result.Route.Orders[i].OrderId;
 
             FinishAction($"{vehicleId} salió con {result.Route.Orders.Length} pedido(s): " +
                          $"{result.Route.TotalDistanceKm:0.#} km en {result.Route.Stops.Length} parada(s), " +
-                         $"unos {_service.EstimateTravelMinutes(result.Route.TotalDistanceKm)} min." +
-                         (result.Unreachable.Length > 0
-                             ? $" {result.Unreachable.Length} pedido(s) sin camino siguen asignados al vehículo."
-                             : string.Empty),
-                         result.Unreachable.Length > 0 ? Tone.Warn : Tone.Success, departed);
+                         $"unos {_service.EstimateTravelMinutes(result.Route.TotalDistanceKm)} min." + returned,
+                         result.Returned.Length > 0 ? Tone.Warn : Tone.Success, Ids(result.Route.Orders));
             MessageBox.Show(sheet, $"Hoja de ruta — {vehicleId}", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException)
@@ -180,77 +162,43 @@ public sealed partial class MainForm
         }
     }
 
-    private void BtnCancelOrder_Click(object? sender, EventArgs e)
+    private void BtnCancelOrder_Click(object? sender, EventArgs e) =>
+        ReportBatch(_service.CancelOrders(SelectedOrderIds()), "cancelado", "cancelados",
+                    " Puede recuperarlos con “Deshacer”.");
+
+    private void BtnDeliver_Click(object? sender, EventArgs e) =>
+        ReportBatch(_service.ConfirmDeliveries(SelectedOrderIds()), "entregado", "entregados", string.Empty);
+
+    private void ReportBatch(BatchResult result, string one, string many, string hint)
     {
-        if (SelectedOrderId() is not int id)
+        string skipped = result.SkippedCount == 0 ? string.Empty
+            : $" Se omitieron {result.SkippedCount} porque no pueden cambiar: {result.SkippedReason}.";
+        if (result.Changed.Length == 0)
         {
-            ShowResult("Seleccione en la tabla el pedido que desea cancelar y vuelva a presionar “Cancelar pedido”.", Tone.Warn);
+            ShowResult("Ningún pedido seleccionado pudo cambiar." + skipped, Tone.Warn);
             return;
         }
-
-        try
-        {
-            var order = _service.CancelOrder(id);
-            FinishAction($"Pedido #{order.OrderId} cancelado. Puede recuperarlo con “Deshacer”.", Tone.Success, order.OrderId);
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException)
-        {
-            ShowResult(ex.Message, Tone.Warn);
-        }
-    }
-
-    private void BtnDeliver_Click(object? sender, EventArgs e)
-    {
-        if (SelectedOrderId() is not int id)
-        {
-            ShowResult("Seleccione en la tabla el pedido cuya entrega desea confirmar y vuelva a presionar “Confirmar entrega”.",
-                       Tone.Warn);
-            return;
-        }
-
-        try
-        {
-            var order = _service.ConfirmDelivery(id);
-            AuditRecord? last = _service.PeekLastAction();
-            string vehicle = last?.LoadedVehicle?.VehicleId ?? "el vehículo";
-            string message = $"Pedido #{order.OrderId} entregado por {vehicle}.";
-            message += last?.ClearedRoute is not null
-                ? $" {vehicle} completó su ruta y está disponible."
-                : " Se liberó su cupo en la flota.";
-            FinishAction(message, Tone.Success, order.OrderId);
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException)
-        {
-            ShowResult(ex.Message, Tone.Warn);
-        }
+        FinishAction($"{Plural(result.Changed.Length, "pedido " + one, "pedidos " + many)}.{hint}{skipped}",
+                     result.SkippedCount == 0 ? Tone.Success : Tone.Warn, Ids(result.Changed));
     }
 
     /// <summary>
-    /// Cierra una acción sobre la tabla: refresca todo, selecciona y desplaza hasta el pedido afectado, lo resalta
-    /// unos 2 segundos y, si el filtro activo lo oculta, lo dice en el mensaje.
+    /// Cierra una acción sobre la tabla: refresca todo, desplaza hasta el primer pedido afectado, los resalta
+    /// unos 2 segundos y, si los filtros activos ocultan alguno, lo dice en el mensaje.
     /// </summary>
     private void FinishAction(string message, Tone tone, params int[] affectedIds)
     {
         _highlightIds = affectedIds;
+        _dgvOrders.ClearSelection();
         RefreshOrdersGrid();
         UpdateQueueStatus();
 
-        int hidden = 0, firstHidden = 0;
-        string hidingFilters = string.Empty;
-        int firstRow = -1;
+        int hidden = 0, firstRow = -1;
         foreach (int id in affectedIds)
         {
             int rowIndex = FindOrderRow(id);
-            if (rowIndex >= 0)
-            {
-                if (firstRow < 0) firstRow = rowIndex;
-            }
-            else if (_service.FindOrderById(id) is { } order && HidingFilterText(order) is { } filter)
-            {
-                // Solo cuenta como oculto si el filtro activo de verdad deja fuera al pedido
-                if (hidden++ == 0) firstHidden = id;
-                if (!hidingFilters.Contains(filter)) hidingFilters += (hidingFilters.Length == 0 ? "" : " / ") + filter;
-            }
+            if (rowIndex >= 0) { if (firstRow < 0) firstRow = rowIndex; }
+            else if (_service.FindOrderById(id) is not null) hidden++;
         }
 
         if (affectedIds.Length > 0)
@@ -259,25 +207,26 @@ public sealed partial class MainForm
             _highlightTimer.Stop();
             _highlightTimer.Start();
         }
-        if (firstRow >= 0) SelectRow(firstRow);
+        if (firstRow >= 0) ScrollToRow(firstRow);
 
         if (hidden > 0)
-            message += hidden == 1
-                ? $" El pedido #{firstHidden} ya no se ve con el filtro “{hidingFilters}”."
-                : $" {hidden} de los pedidos afectados ya no se ven con el filtro “{hidingFilters}”.";
+            message += hidden == 1 ? " 1 pedido afectado no se ve con los filtros actuales."
+                                   : $" {hidden} pedidos afectados no se ven con los filtros actuales.";
         ShowResult(message, tone);
     }
 
+    /// <summary>Habilita Entregar y Cancelar solo si al menos un pedido seleccionado puede cambiar.</summary>
     private void UpdateDeliverButton()
     {
-        var order = SelectedOrderId() is int id ? _service.FindOrderById(id) : null;
-        string reasonNone = "Seleccione un pedido en la tabla.";
-        string deliverTip = "Confirmar entrega: marca el pedido seleccionado como entregado y libera su cupo en la flota.";
-        string deliverWhy = "Confirmar entrega: " + (order is null ? reasonNone : "solo se puede confirmar la entrega de un pedido que va en ruta.");
-        string cancelTip = "Cancelar pedido: cancela el pedido seleccionado; se puede deshacer.";
-        string cancelWhy = "Cancelar pedido: " + (order is null ? reasonNone : "solo se puede cancelar un pedido pendiente o asignado.");
+        int[] selected = SelectedOrderIds();
+        bool canDeliver = AnyCanBecome(selected, OrderStatus.Delivered);
+        bool canCancel = AnyCanBecome(selected, OrderStatus.Cancelled);
+        string none = "Seleccione uno o varios pedidos en la tabla.";
+        string deliverTip = "Confirma la entrega de los pedidos seleccionados que van en ruta.";
+        string deliverWhy = "Confirmar entrega: " + (selected.Length == 0 ? none : "ningún pedido seleccionado va en ruta.");
+        string cancelTip = "Cancela los pedidos seleccionados que estén pendientes o asignados; se puede deshacer.";
+        string cancelWhy = "Cancelar: " + (selected.Length == 0 ? none : "ningún pedido seleccionado está pendiente o asignado.");
 
-        bool canDeliver = CanDeliver(order), canCancel = CanCancel(order);
         SetAvailability(_btnDeliver, canDeliver, deliverTip, deliverWhy);
         SetAvailability(_btnCancelOrder, canCancel, cancelTip, cancelWhy);
 
@@ -286,28 +235,38 @@ public sealed partial class MainForm
         _miDeliver.ToolTipText = canDeliver ? deliverTip : deliverWhy;
         _miCancel.Enabled = canCancel;
         _miCancel.ToolTipText = canCancel ? cancelTip : cancelWhy;
+        UpdateTripButtons();
     }
 
-    /// <summary>Solo se confirma la entrega de un pedido que va en ruta.</summary>
-    private static bool CanDeliver(Order? order) => order?.Status == OrderStatus.InTransit;
-
-    /// <summary>Solo se cancela un pedido pendiente o asignado.</summary>
-    private static bool CanCancel(Order? order) => order?.Status is OrderStatus.Pending or OrderStatus.Assigned;
-
-    /// <summary>
-    /// Habilita «Salida» solo si el vehículo elegido tiene pedidos asignados, y muestra cuántos tiene.
-    /// </summary>
-    private void UpdateDepartButton()
+    private bool AnyCanBecome(int[] ids, OrderStatus target)
     {
-        if (_cmbVehicle.SelectedIndex < 0) return;
-        Vehicle vehicle = _service.Fleet[_cmbVehicle.SelectedIndex];
-        int assigned = vehicle.CountByStatus(OrderStatus.Assigned);
-        _lblVehicleLoad.Text = vehicle.ActiveRoute is not null
-            ? $"(faltan {vehicle.CountByStatus(OrderStatus.InTransit)})"
+        foreach (int id in ids)
+            if (_service.FindOrderById(id) is { } order && OrderStatusRules.IsValidTransition(order.Status, target))
+                return true;
+        return false;
+    }
+
+    /// <summary>Habilita «Asignar viaje» y «Salida» según el vehículo elegido y la selección.</summary>
+    private void UpdateTripButtons()
+    {
+        if (_btnAssign is null || _btnDepart is null) return;
+        Vehicle? vehicle = SelectedVehicle();
+        int assigned = vehicle?.CountByStatus(OrderStatus.Assigned) ?? 0;
+        _lblVehicleLoad.Text = vehicle is null ? string.Empty
             : assigned == 1 ? "(1 asignado)" : $"({assigned} asignados)";
+
+        string noVehicle = $"No hay vehículos disponibles en {NodeName(TripOrigin)}. Reubique o repare uno en el panel de flota.";
+        int[] selected = SelectedOrderIds();
+        string? why = vehicle is null ? noVehicle
+            : _service.PeekNextPending(TripOrigin) is null ? $"No hay pedidos pendientes en {NodeName(TripOrigin)}."
+            : selected.Length > 0 && !AnyCanBecome(selected, OrderStatus.Assigned) ? "Ningún pedido seleccionado está pendiente."
+            : null;
+        SetAvailability(_btnAssign, why is null,
+            "Carga los pedidos pendientes que caen en el camino hacia el más urgente (solo los seleccionados, si hay selección).",
+            why ?? string.Empty);
         SetAvailability(_btnDepart, assigned > 0,
-            "Salida del vehículo: lo saca a ruta con sus pedidos asignados y calcula la hoja de ruta con Dijkstra.",
-            $"Salida del vehículo: {vehicle.VehicleId} no tiene pedidos asignados. Use Asignar siguiente primero.");
+            "Salida del vehículo: recorre el camino del viaje y entrega en sus paradas.",
+            vehicle is null ? noVehicle : $"{vehicle.VehicleId} no tiene pedidos asignados. Use Asignar viaje primero.");
     }
 
     private void BtnUndo_Click(object? sender, EventArgs e)
@@ -438,6 +397,7 @@ public sealed partial class MainForm
         _txtCustomerName.Clear();
         _txtAddress.Clear();
         _cmbDeliveryPoint.SelectedIndex = 0;
+        _cmbOrderOrigin.SelectedIndex = _cmbTripOrigin.SelectedIndex;
         _txtTracking.Clear();
         _txtDescription.Clear();
         _txtWeight.Clear();

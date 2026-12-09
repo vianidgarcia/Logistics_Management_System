@@ -15,7 +15,7 @@ public class CancelOrderTests
     [Fact]
     public void Cancelar_PedidoPendiente_QuedaCanceladoYSaleDeLaCola()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order order = Register(service, "G-1");
         Order other = Register(service, "G-2");
 
@@ -33,7 +33,7 @@ public class CancelOrderTests
     [Fact]
     public void Cancelar_PedidoAsignado_SeDescargaDelVehiculo()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order order = Register(service, "G-1");
         Vehicle vehicle = service.AssignNextOrder().Vehicle!;
 
@@ -51,7 +51,7 @@ public class CancelOrderTests
     [Fact]
     public void Cancelar_PedidoEnRuta_Lanza()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order order = Register(service, "G-1");
         Vehicle vehicle = service.AssignNextOrder().Vehicle!;
         service.DepartVehicle(vehicle.VehicleId);
@@ -66,7 +66,7 @@ public class CancelOrderTests
     [Fact]
     public void Cancelar_PedidoEntregado_Lanza()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order order = Register(service, "G-1");
         Vehicle vehicle = service.AssignNextOrder().Vehicle!;
         service.DepartVehicle(vehicle.VehicleId);
@@ -79,7 +79,7 @@ public class CancelOrderTests
     [Fact]
     public void Cancelar_PedidoYaCancelado_Lanza()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order order = Register(service, "G-1");
         service.CancelOrder(order.OrderId);
 
@@ -90,7 +90,7 @@ public class CancelOrderTests
     [Fact]
     public void Cancelar_PedidoInexistente_Lanza()
     {
-        Assert.Throws<KeyNotFoundException>(() => new LogisticsService().CancelOrder(7));
+        Assert.Throws<KeyNotFoundException>(() => DispatchHelpers.NewService().CancelOrder(7));
     }
 
     // ── Undo ─────────────────────────────────────────────────────────────────
@@ -98,7 +98,7 @@ public class CancelOrderTests
     [Fact]
     public void Undo_CancelacionDePendienteQueSigueEnLaCola_LoRestauraEnSuLugar()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order first  = Register(service, "G-1");
         Order second = Register(service, "G-2");
         service.CancelOrder(first.OrderId);
@@ -115,7 +115,7 @@ public class CancelOrderTests
     [Fact]
     public void Undo_CancelacionDePendienteQueYaSeDescartoDeLaCola_LoReencolaEnSuLugar()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order first  = Register(service, "G-1");
         Order second = Register(service, "G-2");
         service.CancelOrder(first.OrderId);
@@ -133,7 +133,7 @@ public class CancelOrderTests
     [Fact]
     public void Undo_CancelacionDeAsignado_LoVuelveACargarEnElMismoVehiculo()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order order = Register(service, "G-1");
         Vehicle vehicle = service.AssignNextOrder().Vehicle!;
         service.CancelOrder(order.OrderId);
@@ -150,7 +150,7 @@ public class CancelOrderTests
     [Fact]
     public void Undo_CancelacionYLuegoRegistro_QuedaTodoEnCero()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order order = Register(service, "G-1");
         service.CancelOrder(order.OrderId);
 
@@ -167,7 +167,7 @@ public class CancelOrderTests
     [Fact]
     public void Conteos_TrasCancelarYRevertirVariosPedidos_SonCoherentes()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order[] orders = new Order[6];
         for (int i = 0; i < orders.Length; i++)
             orders[i] = Register(service, $"G-{i}", i % 2 == 0 ? ShipmentPriority.Express : ShipmentPriority.Standard);

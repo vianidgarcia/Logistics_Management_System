@@ -15,7 +15,7 @@ public class LogisticsServiceTests
     [Fact]
     public void ServicioNuevo_SinPedidosNiRegistros()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
 
         Assert.Equal(0, service.QueuedOrderCount);
         Assert.Equal(0, service.AuditStackDepth);
@@ -26,7 +26,7 @@ public class LogisticsServiceTests
     [Fact]
     public void RegisterOrder_ActualizaTodasLasEstructuras()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
 
         Order order = Register(service, "GUIA-001");
 
@@ -40,7 +40,7 @@ public class LogisticsServiceTests
     [Fact]
     public void RegisterOrder_GuiaDuplicada_LanzaExcepcionYNoModificaEstado()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service, "GUIA-001");
 
         Assert.Throws<InvalidOperationException>(() => Register(service, "GUIA-001"));
@@ -54,7 +54,7 @@ public class LogisticsServiceTests
     [Fact]
     public void RegisterOrder_DestinoValido_TomaElCodigoPostalDelNodo()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
 
         Order order = service.RegisterOrder("Ana", "Calle 1", 4, "G-1", "x", 2, ShipmentPriority.Standard);
 
@@ -70,7 +70,7 @@ public class LogisticsServiceTests
     [InlineData(1)]     // almacén
     public void RegisterOrder_DestinoInexistenteONoEsPuntoDeEntrega_LanzaYNoModificaEstado(int node)
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
 
         Assert.Throws<ArgumentException>(() =>
             service.RegisterOrder("Ana", "Calle 1", node, "G-1", "x", 2, ShipmentPriority.Standard));
@@ -84,7 +84,7 @@ public class LogisticsServiceTests
     [Fact]
     public void RedDeEjemplo_TieneAlMenosSeisDestinosYUnoInalcanzable()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
 
         Assert.True(service.GetDeliveryPoints().Length >= 6);
         (double distance, _) = service.CalculateOptimalRoute(service.DepotNodeId, 10);
@@ -95,7 +95,7 @@ public class LogisticsServiceTests
     [Fact]
     public void RedDeEjemplo_ElNodoInalcanzableDaDistanciaInfinitaDesdeCualquierOrigen()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
 
         Assert.Null(service.LogisticsGraph.GetAdjacencyHead(10));       // ni de salida ni de llegada
         for (int origin = 0; origin < service.LogisticsGraph.VertexCount; origin++)
@@ -109,7 +109,7 @@ public class LogisticsServiceTests
     [Fact]
     public void RedDeEjemplo_TieneExactamenteUnaCalleDeUnSentido()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         int oneWay = 0;
         foreach (var road in service.GetOpenRoads())
             if (!road.IsBidirectional) oneWay++;
@@ -120,7 +120,7 @@ public class LogisticsServiceTests
     [Fact]
     public void RegisterOrder_PesoInvalido_LanzaExcepcionYNoModificaEstado()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
 
         Assert.Throws<ArgumentException>(() => Register(service, "GUIA-001", weightKg: 0));
 
@@ -132,7 +132,7 @@ public class LogisticsServiceTests
     [Fact]
     public void AssignNextOrder_ColaVacia_NoHayPedidos()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
 
         AssignmentResult result = service.AssignNextOrder();
 
@@ -144,7 +144,7 @@ public class LogisticsServiceTests
     [Fact]
     public void AssignNextOrder_ExpressSaleAntesQueStandard()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service, "STD-1", ShipmentPriority.Standard);
         Order express = Register(service, "EXP-1", ShipmentPriority.Express);
 
@@ -154,7 +154,7 @@ public class LogisticsServiceTests
     [Fact]
     public void AssignNextOrder_CambiaEstadoACargadoYRegistraAuditoria()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service, "GUIA-001");
 
         AssignmentResult result = service.AssignNextOrder();
@@ -170,7 +170,7 @@ public class LogisticsServiceTests
     [Fact]
     public void UndoLastAction_PilaVacia_DevuelveNull()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
 
         Assert.Null(service.UndoLastAction());
     }
@@ -178,7 +178,7 @@ public class LogisticsServiceTests
     [Fact]
     public void UndoLastAction_DevuelveElUltimoEvento()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service, "GUIA-001");
         Order second = Register(service, "GUIA-002");
 
@@ -191,7 +191,7 @@ public class LogisticsServiceTests
     [Fact]
     public void FindPackageByTracking_GuiaInexistente_DevuelveNull()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service, "GUIA-001");
 
         Assert.Null(service.FindPackageByTracking("NO-EXISTE"));
@@ -200,7 +200,7 @@ public class LogisticsServiceTests
     [Fact]
     public void GetAllPackagesOrdered_DevuelveGuiasEnOrden()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service, "C-3");
         Register(service, "A-1");
         Register(service, "B-2");
@@ -215,7 +215,7 @@ public class LogisticsServiceTests
     [Fact]
     public void GetAllOrders_MasPedidosQueLaCapacidadInicial_CreceArreglo()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         for (int i = 0; i < 20; i++)
             Register(service, $"GUIA-{i:D2}");
 
@@ -228,7 +228,7 @@ public class LogisticsServiceTests
     [Fact]
     public void CalculateOptimalRoute_DevuelveDistanciaYDescripcion()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
 
         (double distance, string description) = service.CalculateOptimalRoute(0, 5);
 
@@ -239,7 +239,7 @@ public class LogisticsServiceTests
     [Fact]
     public void CalculateOptimalRoute_SinRuta_DevuelveMensaje()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
 
         (double distance, string description) = service.CalculateOptimalRoute(0, 10);   // el Punto H no tiene aristas
 
@@ -250,7 +250,7 @@ public class LogisticsServiceTests
     [Fact]
     public void Undo_Registro_QuitaPedidoDelIndiceHistorialYCola()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order order = Register(service, "GUIA-001");
 
         service.UndoLastAction();
@@ -266,7 +266,7 @@ public class LogisticsServiceTests
     [Fact]
     public void Undo_Registro_PermiteRegistrarLaMismaGuiaDeNuevo()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service, "GUIA-001");
         service.UndoLastAction();
 
@@ -278,7 +278,7 @@ public class LogisticsServiceTests
     [Fact]
     public void Undo_Asignacion_RegresaPedidoAPendienteYALaCola()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order order = Register(service, "GUIA-001");
         service.AssignNextOrder();
 
@@ -294,7 +294,7 @@ public class LogisticsServiceTests
     [Fact]
     public void Undo_SecuenciaCompleta_RegresaAlEstadoInicial()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service, "GUIA-001");
         Register(service, "GUIA-002");
         service.AssignNextOrder();
@@ -314,7 +314,7 @@ public class LogisticsServiceTests
     [Fact]
     public void PedidoCanceladoConMayorPrioridad_SeDescartaAlDespachar()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order standard = Register(service, "STD-1", ShipmentPriority.Standard);
         Register(service, "EXP-1", ShipmentPriority.Express);
         service.UndoLastAction();

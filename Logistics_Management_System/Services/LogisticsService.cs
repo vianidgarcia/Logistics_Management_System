@@ -64,11 +64,10 @@ public sealed class LogisticsService
         ArgumentNullException.ThrowIfNull(config);
         _config = config;
 
-        // El orden de alta importa: la asignación de mejor ajuste desempata a favor del primero
         for (int i = 0; i < _config.Fleet.Length; i++)
         {
             VehicleConfig v = _config.Fleet[i];
-            _fleet.Add(new Vehicle(v.VehicleId, v.LicensePlate, v.MaxWeightKg, v.MaxOrderCount));
+            _fleet.Add(new Vehicle(v.VehicleId, v.LicensePlate, v.MaxWeightKg, v.MaxOrderCount, v.StartNodeId));
         }
 
         _logisticsGraph = RoutePlanner.BuildSampleNetwork(_config.Network);
@@ -77,7 +76,8 @@ public sealed class LogisticsService
         _planner        = new RoutePlanner(_logisticsGraph, _fleet, _audit, _config.Routing);
         _dispatch       = new DispatchCoordinator(receptionBuffer,
                                                   new MinHeapPriorityQueue<Order>(_config.Dispatch.InitialHeapCapacity),
-                                                  _fleet, _planner, _audit, _config.Dispatch, _config.BufferMemory);
+                                                  _fleet, _planner, _audit, _config.Dispatch, _config.BufferMemory,
+                                                  _planner.GetDistributionCenters());
         _fleetMonitor   = new FleetMonitor(_fleet, _dispatch);
     }
 
@@ -94,13 +94,18 @@ public sealed class LogisticsService
     /// <param name="description">Descripción del contenido.</param>
     /// <param name="weightKg">Peso en kilogramos.</param>
     /// <param name="priority">Prioridad de envío.</param>
+    /// <param name="originNodeId">Centro de distribución del que sale; por omisión, el depósito.</param>
     /// <returns>El pedido recién creado.</returns>
     /// <exception cref="ArgumentException">Si el nodo no existe o no es un punto de entrega.</exception>
     /// <exception cref="InvalidOperationException">Si la guía ya existe en el AVL.</exception>
     public Order RegisterOrder(string customerName, string address, int destinationNodeId,
                                string trackingNumber, string description,
-                               double weightKg, ShipmentPriority priority)
+                               double weightKg, ShipmentPriority priority, int? originNodeId = null)
     {
+        int origin = originNodeId ?? DepotNodeId;
+        if (!_dispatch.IsOrigin(origin))
+            throw new ArgumentException($"El nodo {origin} no es un centro de distribución.", nameof(originNodeId));
+
         LogisticsNode destination = FindDeliveryPoint(destinationNodeId)
             ?? throw new ArgumentException(
                 $"El nodo {destinationNodeId} no existe o no es un punto de entrega.", nameof(destinationNodeId));
@@ -115,7 +120,7 @@ public sealed class LogisticsService
 
         Package package = new(trackingNumber, description, weightKg, postalCode, priority);
 
-        Order order = new(_nextOrderId++, customer, destinationNodeId);
+        Order order = new(_nextOrderId++, customer, destinationNodeId, origin);
         order.AddPackage(package);
 
         _registry.Add(order, package);
@@ -142,6 +147,59 @@ public sealed class LogisticsService
     /// </exception>
     public Order ConfirmDelivery(int orderId)
     {
+        AuditRecord record = Deliver(orderId);
+        _audit.Push(record);
+        return record.Order!;
+    }
+
+    /// <summary>Entrega los pedidos que puedan entregarse; el lote es una sola acción para Deshacer.</summary>
+    public BatchResult ConfirmDeliveries(int[] orderIds) => ApplyBatch(orderIds, OrderStatus.Delivered, Deliver);
+
+    /// <summary>Cancela los pedidos que puedan cancelarse; el lote es una sola acción para Deshacer.</summary>
+    public BatchResult CancelOrders(int[] orderIds) => ApplyBatch(orderIds, OrderStatus.Cancelled, Cancel);
+
+    private BatchResult ApplyBatch(int[] orderIds, OrderStatus target, Func<int, AuditRecord> apply)
+    {
+        ArgumentNullException.ThrowIfNull(orderIds);
+        OrderStatus[] statuses = Enum.GetValues<OrderStatus>();
+        int[] skippedByStatus = new int[statuses.Length];
+        AuditRecord[] records = new AuditRecord[orderIds.Length];
+        int count = 0, skipped = 0;
+
+        for (int i = 0; i < orderIds.Length; i++)
+        {
+            Order? order = FindOrderById(orderIds[i]);
+            if (order is null) continue;
+            if (OrderStatusRules.IsValidTransition(order.Status, target))
+            {
+                records[count++] = apply(order.OrderId);
+            }
+            else
+            {
+                skippedByStatus[Array.IndexOf(statuses, order.Status)]++;
+                skipped++;
+            }
+        }
+
+        string reason = string.Empty;
+        for (int i = 0; i < statuses.Length; i++)
+            if (skippedByStatus[i] > 0)
+                reason += (reason.Length == 0 ? "" : ", ") +
+                          $"{skippedByStatus[i]} en estado «{OrderStatusRules.NameOf(statuses[i])}»";
+
+        Order[] changed = new Order[count];
+        AuditRecord[] exact = new AuditRecord[count];
+        for (int i = 0; i < count; i++)
+        {
+            exact[i] = records[i];
+            changed[i] = records[i].Order!;
+        }
+        if (count > 0) _audit.Push(AuditRecord.Batch(exact));
+        return new BatchResult(changed, skipped, reason);
+    }
+
+    private AuditRecord Deliver(int orderId)
+    {
         Order order = FindOrderById(orderId)
             ?? throw new KeyNotFoundException($"No existe el pedido #{orderId}.");
 
@@ -160,12 +218,11 @@ public sealed class LogisticsService
         if (vehicle.CountByStatus(OrderStatus.InTransit) == 0)
         {
             cleared = vehicle.ActiveRoute;
-            vehicle.ActiveRoute = null;
+            vehicle.CompleteRoute();
         }
 
-        _audit.Push(new AuditRecord(AuditAction.OrderDelivered, order, $"Entregado por {vehicle.VehicleId}",
-                                    OrderStatus.InTransit, vehicle, cleared));
-        return order;
+        return new AuditRecord(AuditAction.OrderDelivered, order, $"Entregado por {vehicle.VehicleId}",
+                               OrderStatus.InTransit, vehicle, cleared);
     }
 
     /// <summary>
@@ -179,19 +236,28 @@ public sealed class LogisticsService
     /// <exception cref="InvalidOperationException">Si el pedido va en ruta, ya se entregó o ya está cancelado.</exception>
     public Order CancelOrder(int orderId)
     {
+        AuditRecord record = Cancel(orderId);
+        _audit.Push(record);
+        return record.Order!;
+    }
+
+    private AuditRecord Cancel(int orderId)
+    {
         Order order = FindOrderById(orderId)
             ?? throw new KeyNotFoundException($"No existe el pedido #{orderId}.");
 
         OrderStatus previousStatus = order.Status;
         Vehicle? vehicle = null;
+        int tripDestination = -1;
 
         switch (previousStatus)
         {
             case OrderStatus.Pending:
-                _dispatch.MarkPendingCancelled();   // sigue dentro del buffer o del heap hasta que se descarte
+                _dispatch.MarkStale();   // sigue dentro del buffer o del heap hasta que se descarte
                 break;
             case OrderStatus.Assigned:
                 vehicle = order.AssignedVehicle;
+                tripDestination = vehicle?.TripDestinationNodeId ?? -1;
                 vehicle?.Unload(order);
                 break;
             default:
@@ -205,8 +271,8 @@ public sealed class LogisticsService
         string note = vehicle is not null
             ? $"Cancelado (estaba asignado a {vehicle.VehicleId})"
             : "Cancelado (estaba pendiente)";
-        _audit.Push(new AuditRecord(AuditAction.OrderCancelled, order, note, previousStatus, vehicle));
-        return order;
+        return new AuditRecord(AuditAction.OrderCancelled, order, note, previousStatus, vehicle)
+               { TripDestinationNodeId = tripDestination };
     }
 
     /// <summary>
@@ -305,20 +371,74 @@ public sealed class LogisticsService
     /// <summary>Cuántos pedidos esperan en la cola de prioridad y en el buffer, por prioridad (sin cancelados).</summary>
     public (int Express, int Standard) GetPendingByPriority() => _dispatch.GetPendingByPriority();
 
-    /// <summary>
-    /// Asigna el siguiente pedido (Express primero, FIFO entre iguales) al vehículo de mejor ajuste que lo
-    /// admita, saltando los que no caben o no tienen camino. Ver <see cref="DispatchCoordinator.AssignNextOrder"/>.
-    /// </summary>
-    public AssignmentResult AssignNextOrder() => _dispatch.AssignNextOrder();
+    /// <summary>Carga un viaje en el vehículo. Ver <see cref="DispatchCoordinator.LoadTrip"/>.</summary>
+    public TripResult LoadTrip(string vehicleId, int[]? selectedOrderIds = null) =>
+        _dispatch.LoadTrip(vehicleId, selectedOrderIds);
+
+    /// <summary>Centros de distribución (los orígenes posibles).</summary>
+    public int[] GetDistributionCenters() => _planner.GetDistributionCenters();
+
+    /// <summary>Para cada nodo, si tiene camino desde el nodo indicado.</summary>
+    public bool[] GetReachability(int sourceNodeId) => _planner.GetReachability(sourceNodeId);
+
+    /// <summary>Mueve un vehículo disponible y sin carga a otro centro alcanzable.</summary>
+    /// <exception cref="InvalidOperationException">Con el motivo por el que no se puede.</exception>
+    public void RelocateVehicle(string vehicleId, int centerNodeId)
+    {
+        Vehicle vehicle = _fleet.FindById(vehicleId)
+            ?? throw new KeyNotFoundException($"No existe el vehículo {vehicleId}.");
+        if (vehicle.Status != VehicleStatus.Disponible)
+            throw new InvalidOperationException(
+                $"No se puede reubicar {vehicleId}: está {VehicleStatusRules.NameOf(vehicle.Status).ToLowerInvariant()}.");
+        if (vehicle.AssignedOrderCount > 0)
+            throw new InvalidOperationException($"No se puede reubicar {vehicleId}: tiene pedidos cargados.");
+        if (!_dispatch.IsOrigin(centerNodeId))
+            throw new InvalidOperationException("Solo se puede reubicar a un centro de distribución.");
+
+        string target = _logisticsGraph.GetNode(centerNodeId).Name;
+        if (vehicle.CurrentNodeId == centerNodeId)
+            throw new InvalidOperationException($"{vehicleId} ya está en {target}.");
+        if (_planner.PathBetween(vehicle.CurrentNodeId, centerNodeId).Length == 0)
+            throw new InvalidOperationException(
+                $"No hay camino desde {_logisticsGraph.GetNode(vehicle.CurrentNodeId).Name} hasta {target}.");
+
+        int previous = vehicle.CurrentNodeId;
+        vehicle.CurrentNodeId = centerNodeId;
+        _audit.Push(new AuditRecord(AuditAction.VehicleRelocated, vehicle, $"Reubicado a {target}")
+                    { PreviousNodeId = previous });
+    }
+
+    /// <summary>Manda un vehículo a reparación o lo marca como reparado.</summary>
+    /// <exception cref="InvalidOperationException">Si va en ruta o tiene pedidos cargados.</exception>
+    public void SetVehicleRepair(string vehicleId, bool inRepair)
+    {
+        Vehicle vehicle = _fleet.FindById(vehicleId)
+            ?? throw new KeyNotFoundException($"No existe el vehículo {vehicleId}.");
+        if (inRepair && vehicle.Status == VehicleStatus.Disponible && vehicle.AssignedOrderCount > 0)
+            throw new InvalidOperationException($"{vehicleId} tiene pedidos cargados: cancélelos o deshaga la asignación.");
+
+        VehicleStatus previous = vehicle.Status;
+        vehicle.ChangeStatus(inRepair ? VehicleStatus.EnReparacion : VehicleStatus.Disponible);
+        _audit.Push(new AuditRecord(AuditAction.VehicleRepairChanged, vehicle,
+                                    inRepair ? "Entró a reparación" : "Reparado")
+                    { PreviousVehicleStatus = previous });
+    }
+
+    /// <summary>Agrega una arista a la red. Ver <see cref="RoutePlanner.AddRoad"/>.</summary>
+    public void AddRoad(int from, int to, double weight, bool bidirectional) =>
+        _planner.AddRoad(from, to, weight, bidirectional);
+
+    /// <summary>Elimina una arista de la red. Ver <see cref="RoutePlanner.RemoveRoad"/>.</summary>
+    public void RemoveRoad(int from, int to) => _planner.RemoveRoad(from, to);
 
     /// <summary>Siguiente pedido vivo en salir, sin sacarlo de las estructuras, o <c>null</c> si no hay.</summary>
-    public Order? PeekNextPending() => _dispatch.PeekNextPending();
+    public Order? PeekNextPending(int? originNodeId = null) => _dispatch.PeekNextPending(originNodeId);
 
     /// <summary>Pedidos vivos de la cola en el orden real de salida; la cola real no se modifica. O(n log n).</summary>
-    public Order[] GetDispatchOrder() => _dispatch.GetDispatchOrder();
+    public Order[] GetDispatchOrder(int? originNodeId = null) => _dispatch.GetDispatchOrder(originNodeId);
 
     /// <summary>Peso del pedido pendiente más ligero, o <c>null</c> si no hay pendientes. O(n log n).</summary>
-    public double? GetLightestPendingWeightKg() => _dispatch.GetLightestPendingWeightKg();
+    public double? GetLightestPendingWeightKg(int? originNodeId = null) => _dispatch.GetLightestPendingWeightKg(originNodeId);
 
     /// <summary>
     /// Pasa los pedidos del buffer de recepción a la cola de prioridad, en orden de llegada.
@@ -362,7 +482,13 @@ public sealed class LogisticsService
     /// <exception cref="InvalidOperationException">
     /// Si el vehículo ya va en ruta, no tiene pedidos asignados o ninguno tiene destino alcanzable (no cambia nada).
     /// </exception>
-    public DepartureResult DepartVehicle(string vehicleId) => _planner.DepartVehicle(vehicleId);
+    public DepartureResult DepartVehicle(string vehicleId)
+    {
+        DepartureResult result = _planner.DepartVehicle(vehicleId);
+        for (int i = 0; i < result.Returned.Length; i++)
+            _dispatch.ReturnToQueue(result.Returned[i]);
+        return result;
+    }
 
     /// <summary>Texto de la hoja de ruta de un vehículo: salida, paradas con su tramo y pedidos, y distancia total.</summary>
     public string BuildRouteSheet(DeliveryRoute route) => _planner.BuildRouteSheet(route);

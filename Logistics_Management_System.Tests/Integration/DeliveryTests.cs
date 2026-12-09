@@ -54,7 +54,7 @@ public class DeliveryTests
     [Fact]
     public void ConfirmDelivery_PedidoEnRuta_QuedaEntregadoYLiberaElVehiculo()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order order = Register(service, "G-1", weightKg: 40);
         Vehicle vehicle = AssignAndDepart(service).AssignedVehicle!;
         Assert.Equal(40, vehicle.CurrentWeightKg());
@@ -73,7 +73,7 @@ public class DeliveryTests
     [Fact]
     public void ConfirmDelivery_PedidoPendiente_Lanza()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order order = Register(service, "G-1");
 
         Assert.Throws<InvalidOperationException>(() => service.ConfirmDelivery(order.OrderId));
@@ -83,7 +83,7 @@ public class DeliveryTests
     [Fact]
     public void ConfirmDelivery_PedidoAsignadoPeroElCamionNoHaSalido_Lanza()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order order = Register(service, "G-1");
         Vehicle vehicle = service.AssignNextOrder().Vehicle!;
 
@@ -98,7 +98,7 @@ public class DeliveryTests
     [Fact]
     public void ConfirmDelivery_PedidoInexistente_Lanza()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
 
         Assert.Throws<KeyNotFoundException>(() => service.ConfirmDelivery(99));
     }
@@ -106,7 +106,7 @@ public class DeliveryTests
     [Fact]
     public void ConfirmDelivery_DosVeces_LaSegundaLanza()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order order = Register(service, "G-1");
         AssignAndDepart(service);
         service.ConfirmDelivery(order.OrderId);
@@ -117,7 +117,7 @@ public class DeliveryTests
     [Fact]
     public void ConfirmDelivery_PedidoCancelado_Lanza()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order order = Register(service, "G-1");
         service.UndoLastAction();   // cancela el registro
 
@@ -127,7 +127,7 @@ public class DeliveryTests
     [Fact]
     public void ConfirmDelivery_ElegidoEntreVarios_SoloBajaEseDelVehiculoYLaRutaSigueActiva()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order first  = Register(service, "G-1", ShipmentPriority.Express);
         Order second = Register(service, "G-2");
         Order third  = Register(service, "G-3");
@@ -152,10 +152,11 @@ public class DeliveryTests
     [Fact]
     public void ConfirmDelivery_VehiculoQueVuelveAlDeposito_VuelveARecibirCarga()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order first = Register(service, "G-1");
         Vehicle vehicle = AssignAndDepart(service).AssignedVehicle!;
         service.ConfirmDelivery(first.OrderId);
+        service.RelocateVehicle(vehicle.VehicleId, 0);   // quedó en el punto de entrega
         Register(service, "G-2");
 
         Assert.Same(vehicle, service.AssignNextOrder().Vehicle);
@@ -164,9 +165,10 @@ public class DeliveryTests
     [Fact]
     public void ConfirmDelivery_PedidoSinSalirYPedidoEnRutaEnElMismoVehiculo_SoloSeEntregaElQueSalio()
     {
-        LogisticsService service = new();
-        Order toDeliver = Register(service, "G-1", destination: 3);
+        LogisticsService service = DispatchHelpers.NewService();
+        service.CloseRoad(1, 4);   // el camino a B pasa por A
         Order stranded  = Register(service, "G-2", destination: 4);   // Punto B, que queda sin camino
+        Order toDeliver = Register(service, "G-1", destination: 3);
         service.AssignNextOrder();
         Vehicle vehicle = service.AssignNextOrder().Vehicle!;
         DepartureTests.IsolatePuntoB(service);
@@ -175,9 +177,9 @@ public class DeliveryTests
         Assert.Throws<InvalidOperationException>(() => service.ConfirmDelivery(stranded.OrderId));
         service.ConfirmDelivery(toDeliver.OrderId);
 
-        Assert.Equal(OrderStatus.Assigned, stranded.Status);
+        Assert.Equal(OrderStatus.Pending, stranded.Status);   // volvió a la cola
         Assert.Null(vehicle.ActiveRoute);                // ya no queda nada en ruta
-        Assert.Equal(1, vehicle.AssignedOrderCount);
+        Assert.Equal(0, vehicle.AssignedOrderCount);
     }
 
     // ── Undo ─────────────────────────────────────────────────────────────────
@@ -185,7 +187,7 @@ public class DeliveryTests
     [Fact]
     public void Undo_Entrega_RegresaElPedidoAEnRutaAlMismoVehiculoYRestauraLaRuta()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order order = Register(service, "G-1", weightKg: 30);
         Vehicle vehicle = AssignAndDepart(service).AssignedVehicle!;
         DeliveryRoute route = vehicle.ActiveRoute!;
@@ -205,7 +207,7 @@ public class DeliveryTests
     [Fact]
     public void Undo_EntregaYLuegoSalidaYAsignacion_NoBajaElPedidoEquivocado()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order a = Register(service, "G-A", ShipmentPriority.Express);
         Order b = Register(service, "G-B");
         service.AssignNextOrder();                          // a
@@ -228,7 +230,7 @@ public class DeliveryTests
     [Fact]
     public void Undo_Secuencia_RegistroAsignacionSalidaEntrega_RegresaAlEstadoInicial()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order order = Register(service, "G-1");
         AssignAndDepart(service);
         service.ConfirmDelivery(order.OrderId);
@@ -248,7 +250,7 @@ public class DeliveryTests
     [Fact]
     public void FindOrderById_EncuentraCualquierPedidoYDevuelveNullSiNoExiste()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order[] orders = new Order[40];
         for (int i = 0; i < orders.Length; i++)
             orders[i] = Register(service, $"G-{i:D3}");
@@ -258,6 +260,6 @@ public class DeliveryTests
 
         Assert.Null(service.FindOrderById(0));
         Assert.Null(service.FindOrderById(41));
-        Assert.Null(new LogisticsService().FindOrderById(1));
+        Assert.Null(DispatchHelpers.NewService().FindOrderById(1));
     }
 }

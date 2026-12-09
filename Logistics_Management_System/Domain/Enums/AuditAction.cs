@@ -21,5 +21,11 @@ public enum AuditAction
     OrderCancelled,
 
     /// <summary>Confirmación de entrega de un pedido que iba en ruta.</summary>
-    OrderDelivered
+    OrderDelivered,
+
+    /// <summary>Traslado manual de un vehículo a otro centro.</summary>
+    VehicleRelocated,
+
+    /// <summary>Entrada o salida manual de reparación.</summary>
+    VehicleRepairChanged
 }

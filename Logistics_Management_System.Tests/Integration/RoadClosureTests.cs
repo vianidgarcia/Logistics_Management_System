@@ -26,7 +26,7 @@ public class RoadClosureTests
     [Fact]
     public void CerrarUnTramoConAlternativa_LaRutaCambia()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Assert.Equal(new[] { 0, 1, 4 }, service.GetOptimalRoutePath(0, 4));   // 22 km por Almacén Este
         Assert.Equal(22, service.CalculateOptimalRoute(0, 4).Distance);
 
@@ -39,7 +39,7 @@ public class RoadClosureTests
     [Fact]
     public void CerrarUnTramoBidireccional_LoCierraEnAmbosSentidos()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
 
         Assert.True(service.CloseRoad(1, 4));
 
@@ -50,7 +50,7 @@ public class RoadClosureTests
     [Fact]
     public void CerrarUnTramoIndicandoElOtroExtremo_TambienLoCierraEnAmbosSentidos()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
 
         Assert.True(service.CloseRoad(4, 1));
 
@@ -61,7 +61,7 @@ public class RoadClosureTests
     [Fact]
     public void CerrarLaCalleDeUnSentido_SoloQuitaEseSentido()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Assert.True(service.LogisticsGraph.HasEdge(5, 9));
         Assert.False(service.LogisticsGraph.HasEdge(9, 5));
 
@@ -73,7 +73,7 @@ public class RoadClosureTests
     [Fact]
     public void ReabrirElTramo_RestauraLaRutaOriginalConSuDistanciaGuardada()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         service.CloseRoad(1, 4);
 
         service.ReopenRoad(1, 4);
@@ -87,7 +87,7 @@ public class RoadClosureTests
     [Fact]
     public void ReabrirIndicandoLosExtremosAlReves_FuncionaEnTramosBidireccionales()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         service.CloseRoad(1, 4);
 
         service.ReopenRoad(4, 1);
@@ -99,7 +99,7 @@ public class RoadClosureTests
     [Fact]
     public void ReabrirLaCalleDeUnSentido_ConservaElSentidoUnico()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         service.CloseRoad(5, 9);
 
         service.ReopenRoad(5, 9);
@@ -111,7 +111,7 @@ public class RoadClosureTests
     [Fact]
     public void GetClosedRoads_ListaLosTramosCerradosConSuDistanciaOriginal()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         service.CloseRoad(1, 4);
         service.CloseRoad(5, 9);
 
@@ -125,7 +125,7 @@ public class RoadClosureTests
     [Fact]
     public void GetOpenRoads_ContabilizaCadaTramoUnaSolaVez()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
 
         var roads = service.GetOpenRoads();
 
@@ -141,7 +141,7 @@ public class RoadClosureTests
     [Fact]
     public void CerrarUnTramoInexistente_DevuelveFalse()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
 
         Assert.False(service.CloseRoad(5, 0));   // no hay tramo directo Almacén Oeste — Centro Norte
         Assert.False(service.CloseRoad(3, 5));
@@ -151,7 +151,7 @@ public class RoadClosureTests
     [Fact]
     public void ReabrirUnTramoQueNoEstaCerrado_Lanza()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
 
         Assert.Throws<InvalidOperationException>(() => service.ReopenRoad(0, 1));
     }
@@ -159,7 +159,7 @@ public class RoadClosureTests
     [Fact]
     public void CerrarElTramoHaciaUnDestino_ImpideLaSalidaConEsePedido()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         var order = service.RegisterOrder("Ana", "", 3, "G-1", "", 1, Logistics_Management_System.Domain.Enums.ShipmentPriority.Standard);
         string vehicle = service.AssignNextOrder().Vehicle!.VehicleId;
         service.CloseRoad(1, 3);   // al Punto A solo se llega por 1 — 3 y por 4 — 3
@@ -175,7 +175,7 @@ public class RoadClosureTests
     [Fact]
     public void ExplainNoRoute_NodoAislado_LoDice()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
 
         string reason = service.ExplainNoRoute(0, 10);
 
@@ -186,7 +186,7 @@ public class RoadClosureTests
     [Fact]
     public void ExplainNoRoute_TramosCerrados_LoDice()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         service.CloseRoad(1, 3);
         service.CloseRoad(4, 3);   // el Punto A queda sin tramos abiertos
 
@@ -197,7 +197,7 @@ public class RoadClosureTests
     [Fact]
     public void ReabrirUnTramo_RestauraElCaminoYNoDejaTramosCerrados()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         service.CloseRoad(1, 3);
         service.CloseRoad(4, 3);
 
@@ -210,7 +210,7 @@ public class RoadClosureTests
     [Fact]
     public void CountOrders_YPeekLastAction_ReflejanElEstadoDelServicio()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Assert.Null(service.PeekLastAction());
 
         service.RegisterOrder("Ana", "", 3, "G-1", "", 1, Logistics_Management_System.Domain.Enums.ShipmentPriority.Standard);

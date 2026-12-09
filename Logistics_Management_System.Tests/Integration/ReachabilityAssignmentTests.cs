@@ -23,7 +23,7 @@ public class ReachabilityAssignmentTests
     [Fact]
     public void IsReachableFromDepot_PuntoHEstaAislado_YLosDemasPuntosTienenCamino()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
 
         Assert.False(service.IsReachableFromDepot(PuntoH));
         Assert.True(service.IsReachableFromDepot(PuntoA));
@@ -34,7 +34,7 @@ public class ReachabilityAssignmentTests
     [Fact]
     public void GetReachabilityFromDepot_UnaEntradaPorNodo_SeActualizaAlCerrarUnTramo()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         bool[] before = service.GetReachabilityFromDepot();
         Assert.Equal(11, before.Length);
         Assert.True(before[PuntoA]);
@@ -47,7 +47,7 @@ public class ReachabilityAssignmentTests
     [Fact]
     public void PedidoADestinoAislado_NoSeAsigna_ConservaSuTurnoYSeCuentaAparte()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order stranded = Register(service, "G-1", PuntoH);
         Order normal = Register(service, "A-1", PuntoA);
 
@@ -68,7 +68,7 @@ public class ReachabilityAssignmentTests
     [Fact]
     public void SoloPedidosSinCamino_ElResultadoLoDice_YNoSeAuditaNada()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service, "G-1", PuntoH);
         Register(service, "G-2", PuntoH);
         int audit = service.AuditStackDepth;
@@ -85,7 +85,7 @@ public class ReachabilityAssignmentTests
     [Fact]
     public void AlReabrirElTramoQueLoConecta_ElPedidoSeAsignaAntesQueLosPosteriores()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order toA = Register(service, "A-1", PuntoA);
         Order toB = Register(service, "B-1", PuntoB);
         IsolatePuntoA(service);
@@ -107,7 +107,7 @@ public class ReachabilityAssignmentTests
     [Fact]
     public void SinCupoYSinCamino_NothingFitsConservaLosDosContadores()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service, "G-1", PuntoH);
         Order heavy = service.RegisterOrder("Cliente", "Calle", PuntoA, "PESADO", "x", 600, ShipmentPriority.Standard);
 
@@ -123,7 +123,7 @@ public class ReachabilityAssignmentTests
     [Fact]
     public void RegistrarAUnDestinoSinCamino_SePermite()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
 
         Order order = Register(service, "G-1", PuntoH);
 

@@ -186,7 +186,7 @@ public sealed partial class MainForm
         }
 
         return StructureCard("Flota",
-            "Cada pedido asignado se carga en el vehículo donde cabe con menos holgura de peso (mejor ajuste).", t);
+            "Un viaje carga en el vehículo elegido los pedidos que están en el camino al más urgente de su centro.", t);
     }
 
     private Control BuildIndexCard()
@@ -260,7 +260,7 @@ public sealed partial class MainForm
             $"#{reception[i].OrderId,-4} {reception[i].Packages[0].TrackingNumber,-9} {Theme.PriorityText(reception[i].Priority)}",
             "(vacío: todo pasó a la cola)");
         string capacity = _service.ReceptionBufferCapacity == int.MaxValue ? "sin tope"
-                        : $"de {_service.ReceptionBufferCapacity}";
+                        : $"(máx. {_service.ReceptionBufferCapacity} por centro)";
         bool dynamic = _service.ReceptionKind == ReceptionBufferKind.Dynamic;
         _lblReceptionMeta.Text = $"{reception.Length} {capacity} · en uso: {_service.ReceptionBufferMemoryBytes:N0} B\r\n" +
             $"Estático {_service.EstimateReceptionMemoryBytes(ReceptionBufferKind.Static):N0} B · " +
@@ -279,8 +279,8 @@ public sealed partial class MainForm
         for (int i = 0; i < Math.Min(UiMetrics.DispatchPreviewCount, dispatch.Length); i++)
         {
             Order o = dispatch[i];
-            _lstQueue.Items.Add($"{i + 1,2}. #{o.OrderId,-4} {Theme.PriorityText(o.Priority),-8} " +
-                                $"{_service.FindDeliveryPoint(o.DestinationNodeId)?.Name ?? "—"}");
+            _lstQueue.Items.Add($"{i + 1,2}. #{o.OrderId,-4} {Theme.PriorityText(o.Priority)[..3]} " +
+                                $"{_service.FindDeliveryPoint(o.DestinationNodeId)?.Name ?? "—"} ← {NodeName(o.OriginNodeId).Replace("Centro ", "")}");
         }
         if (dispatch.Length > 10) _lstQueue.Items.Add($"… y {dispatch.Length - 10} más");
         _lstQueue.EndUpdate();
@@ -305,7 +305,7 @@ public sealed partial class MainForm
                                        ? $"En ruta · {Plural(route.Stops.Length, "parada", "paradas")} · " +
                                          $"{route.TotalDistanceKm:0.#} km · " +
                                          $"faltan {Plural(v.CountByStatus(OrderStatus.InTransit), "entrega", "entregas")}"
-                                       : "En el depósito");
+                                       : $"{VehicleStatusRules.NameOf(v.Status)} · {NodeName(v.CurrentNodeId)}");
             _fleetBars[i].Value = Math.Max(kg / v.MaxWeightKg, (double)v.AssignedOrderCount / v.MaxOrderCount);
         }
 
@@ -333,6 +333,14 @@ public sealed partial class MainForm
     /// <summary>Línea corta de la pila: "#14 Asignación → VEH-002".</summary>
     private static string AuditLine(AuditRecord record) => record.Action switch
     {
+        _ when record.Items.Length > 0 => $"Lote de {record.Items.Length}: " + record.Action switch
+        {
+            Domain.Enums.AuditAction.OrderAssigned => $"asignación → {record.LoadedVehicle?.VehicleId}",
+            Domain.Enums.AuditAction.OrderCancelled => "cancelación",
+            _ => "entrega"
+        },
+        Domain.Enums.AuditAction.VehicleRelocated => $"{record.LoadedVehicle?.VehicleId} Reubicación",
+        Domain.Enums.AuditAction.VehicleRepairChanged => $"{record.LoadedVehicle?.VehicleId} {record.Description}",
         Domain.Enums.AuditAction.OrderRegistered => $"#{record.OrderId,-4} Registro",
         Domain.Enums.AuditAction.OrderAssigned =>
             $"#{record.OrderId,-4} Asignación → {record.LoadedVehicle?.VehicleId ?? "sin vehículo"}",

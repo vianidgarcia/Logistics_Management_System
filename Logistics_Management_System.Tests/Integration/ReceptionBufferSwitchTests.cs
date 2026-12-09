@@ -22,7 +22,7 @@ public class ReceptionBufferSwitchTests
     [Fact]
     public void PorOmision_ElBufferEsEstaticoDe64()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
 
         Assert.Equal(ReceptionBufferKind.Static, service.ReceptionKind);
         Assert.Equal(64, service.ReceptionBufferCapacity);
@@ -32,7 +32,7 @@ public class ReceptionBufferSwitchTests
     [Fact]
     public void EstaticoADinamico_MigraLosPedidosEnOrdenFifo()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         for (int i = 1; i <= 5; i++) Register(service, $"M-{i}");
 
         BufferSwitchResult result = service.SwitchReceptionBuffer(ReceptionBufferKind.Dynamic);
@@ -81,7 +81,7 @@ public class ReceptionBufferSwitchTests
     [Fact]
     public void MismoBuffer_NoHaceNada()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service, "Z-1");
 
         BufferSwitchResult result = service.SwitchReceptionBuffer(ReceptionBufferKind.Static);
@@ -94,7 +94,7 @@ public class ReceptionBufferSwitchTests
     [Fact]
     public void LosCanceladosDelBufferNoSeMigran_YLaCuentaDeLaColaSigueCuadrando()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order a = Register(service, "C-1");
         Order b = Register(service, "C-2");
         Order c = Register(service, "C-3");
@@ -114,7 +114,7 @@ public class ReceptionBufferSwitchTests
     [Fact]
     public void DeshacerLaCancelacionDeUnPedidoQueNoSeMigro_LoDevuelveALaCola()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service, "D-1");
         Order b = Register(service, "D-2");
         service.CancelOrder(b.OrderId);
@@ -131,7 +131,7 @@ public class ReceptionBufferSwitchTests
     [Fact]
     public void ElServicioSigueFuncionandoTrasElCambio()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service, "F-1");
         service.SwitchReceptionBuffer(ReceptionBufferKind.Dynamic);
         Order second = Register(service, "F-2", ShipmentPriority.Express);
@@ -143,7 +143,7 @@ public class ReceptionBufferSwitchTests
     [Fact]
     public void MemoriaEstimada_EstaticoReservaTodo_DinamicoPagaPorPedido()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         for (int i = 1; i <= 3; i++) Register(service, $"E-{i}");
 
         long staticBytes = service.EstimateReceptionMemoryBytes(ReceptionBufferKind.Static);
@@ -151,8 +151,9 @@ public class ReceptionBufferSwitchTests
 
         LinkedQueueBuffer<Order> sample = new();
         for (int i = 0; i < 3; i++) sample.Enqueue(service.GetReceptionSnapshot()[i]);
-        Assert.Equal(new CircularArrayBuffer<Order>(64).EstimatedMemoryBytes, staticBytes);
-        Assert.Equal(sample.EstimatedMemoryBytes, dynamicBytes);
+        // Hay un buffer por centro de distribución
+        Assert.Equal(2 * new CircularArrayBuffer<Order>(64).EstimatedMemoryBytes, staticBytes);
+        Assert.Equal(sample.EstimatedMemoryBytes + new LinkedQueueBuffer<Order>().EstimatedMemoryBytes, dynamicBytes);
         Assert.True(dynamicBytes < staticBytes);                         // con 3 pedidos el enlazado ocupa menos
         Assert.Equal(service.ReceptionBufferMemoryBytes, staticBytes);   // y el del tipo en uso coincide con el real
     }
@@ -166,14 +167,14 @@ public class ReceptionBufferSwitchTests
     [InlineData(15, 23)]     // 22.5 min
     public void EstimateTravelMinutes_ALaVelocidadConstante(double km, int minutes)
     {
-        Assert.Equal(40, new LogisticsService().AverageSpeedKmh);
-        Assert.Equal(minutes, new LogisticsService().EstimateTravelMinutes(km));
+        Assert.Equal(40, DispatchHelpers.NewService().AverageSpeedKmh);
+        Assert.Equal(minutes, DispatchHelpers.NewService().EstimateTravelMinutes(km));
     }
 
     [Fact]
     public void HojaDeRuta_IncluyeDistanciaTotalYTiempoEstimado()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service, "R-1");
         service.AssignNextOrder();
         DepartureResult result = service.DepartVehicle("VEH-003");

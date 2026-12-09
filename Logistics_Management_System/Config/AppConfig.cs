@@ -12,9 +12,9 @@ public sealed class AppConfig
     /// <summary>Flota de demostración, en orden de alta.</summary>
     public VehicleConfig[] Fleet { get; init; } =
     {
-        new("VEH-001", "ABC-1234", 500.0, 50),
-        new("VEH-002", "DEF-5678", 300.0, 30),
-        new("VEH-003", "GHI-9012", 150.0, 15)
+        new("VEH-001", "ABC-1234", 500.0, 50, StartNodeId: 0),
+        new("VEH-002", "DEF-5678", 300.0, 30, StartNodeId: 2),
+        new("VEH-003", "GHI-9012", 150.0, 15, StartNodeId: 0)
     };
 
     /// <summary>Recepción y cola de despacho.</summary>
@@ -36,8 +36,9 @@ public sealed class AppConfig
     public BufferMemoryConfig BufferMemory { get; init; } = new();
 }
 
-/// <summary>Datos de alta de un vehículo.</summary>
-public sealed record VehicleConfig(string VehicleId, string LicensePlate, double MaxWeightKg, int MaxOrderCount);
+/// <summary>Datos de alta de un vehículo; <paramref name="StartNodeId"/> es el centro donde empieza.</summary>
+public sealed record VehicleConfig(string VehicleId, string LicensePlate, double MaxWeightKg, int MaxOrderCount,
+                                   int StartNodeId = 0);
 
 /// <summary>Parámetros de la recepción y la cola de despacho.</summary>
 public sealed class DispatchConfig
@@ -62,8 +63,11 @@ public sealed class RoutingConfig
     public double AverageSpeedKmh { get; init; } = 40;
 }
 
-/// <summary>Un nodo de la red; su identificador es su posición en <see cref="NetworkConfig.Nodes"/>.</summary>
-public sealed record NodeConfig(string Name, LogisticsNodeType Type, string PostalCode);
+/// <summary>
+/// Un nodo de la red; su identificador es su posición en <see cref="NetworkConfig.Nodes"/>.
+/// <paramref name="X"/> e <paramref name="Y"/> son su posición en el mapa, de 0 a 1.
+/// </summary>
+public sealed record NodeConfig(string Name, LogisticsNodeType Type, string PostalCode, double X = 0, double Y = 0);
 
 /// <summary>Un tramo de la red, con su distancia en km.</summary>
 public sealed record RoadConfig(int From, int To, double DistanceKm, bool Bidirectional = true);
@@ -78,17 +82,17 @@ public sealed class NetworkConfig
     /// <summary>Nodos de la red.</summary>
     public NodeConfig[] Nodes { get; init; } =
     {
-        new("Centro Norte",  LogisticsNodeType.DistributionCenter, "25000"),
-        new("Almacén Este",  LogisticsNodeType.Warehouse,          "25100"),
-        new("Centro Sur",    LogisticsNodeType.DistributionCenter, "25200"),
-        new("Punto A",       LogisticsNodeType.DeliveryPoint,      "25700"),
-        new("Punto B",       LogisticsNodeType.DeliveryPoint,      "25710"),
-        new("Almacén Oeste", LogisticsNodeType.Warehouse,          "25300"),
-        new("Punto C",       LogisticsNodeType.DeliveryPoint,      "25720"),
-        new("Punto D",       LogisticsNodeType.DeliveryPoint,      "25730"),
-        new("Punto E",       LogisticsNodeType.DeliveryPoint,      "25740"),
-        new("Punto F",       LogisticsNodeType.DeliveryPoint,      "25750"),
-        new("Punto H",       LogisticsNodeType.DeliveryPoint,      "25799")
+        new("Centro Norte",  LogisticsNodeType.DistributionCenter, "25000", 0.02, 0.30),
+        new("Almacén Este",  LogisticsNodeType.Warehouse,          "25100", 0.30, 0.30),
+        new("Centro Sur",    LogisticsNodeType.DistributionCenter, "25200", 0.02, 0.84),
+        new("Punto A",       LogisticsNodeType.DeliveryPoint,      "25700", 0.43, 0.00),
+        new("Punto B",       LogisticsNodeType.DeliveryPoint,      "25710", 0.76, 0.02),
+        new("Almacén Oeste", LogisticsNodeType.Warehouse,          "25300", 0.33, 0.78),
+        new("Punto C",       LogisticsNodeType.DeliveryPoint,      "25720", 0.75, 0.60),
+        new("Punto D",       LogisticsNodeType.DeliveryPoint,      "25730", 0.60, 0.38),
+        new("Punto E",       LogisticsNodeType.DeliveryPoint,      "25740", 0.94, 0.86),
+        new("Punto F",       LogisticsNodeType.DeliveryPoint,      "25750", 0.60, 1.00),
+        new("Punto H",       LogisticsNodeType.DeliveryPoint,      "25799", 0.99, 0.32)
     };
 
     /// <summary>Tramos, de izquierda a derecha: centros, almacenes y puntos de entrega.</summary>

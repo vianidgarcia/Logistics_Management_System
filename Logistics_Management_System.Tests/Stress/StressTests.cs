@@ -88,7 +88,7 @@ public class StressTests
     public void Servicio_10k_RegistroDespachoYUndo_MantieneConsistencia()
     {
         const int orders = 10_000;
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         for (int i = 0; i < orders; i++)
             service.RegisterOrder("Cliente", "Calle", 3, $"GUIA-{i:D5}", "Paquete",
                                   1.0, i % 2 == 0 ? ShipmentPriority.Express : ShipmentPriority.Standard);

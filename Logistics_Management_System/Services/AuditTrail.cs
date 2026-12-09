@@ -46,6 +46,17 @@ internal sealed class AuditTrail
 
         AuditRecord record = _stack.Pop();
 
+        if (record.Items.Length > 0)
+            for (int i = record.Items.Length - 1; i >= 0; i--)
+                Revert(record.Items[i], registry, dispatch);
+        else
+            Revert(record, registry, dispatch);
+
+        return record;
+    }
+
+    private static void Revert(AuditRecord record, OrderRegistry registry, DispatchCoordinator dispatch)
+    {
         switch (record.Action)
         {
             case AuditAction.OrderRegistered:
@@ -55,7 +66,7 @@ internal sealed class AuditTrail
                 RevertAssignment(record, dispatch);
                 break;
             case AuditAction.VehicleDeparted:
-                RevertDeparture(record);
+                RevertDeparture(record, dispatch);
                 break;
             case AuditAction.OrderCancelled:
                 RevertCancellation(record, dispatch);
@@ -63,9 +74,13 @@ internal sealed class AuditTrail
             case AuditAction.OrderDelivered:
                 RevertDelivery(record);
                 break;
+            case AuditAction.VehicleRelocated:
+                record.LoadedVehicle!.CurrentNodeId = record.PreviousNodeId;
+                break;
+            case AuditAction.VehicleRepairChanged:
+                record.LoadedVehicle!.ChangeStatus(record.PreviousVehicleStatus);
+                break;
         }
-
-        return record;
     }
 
     /// <summary>
@@ -76,7 +91,7 @@ internal sealed class AuditTrail
     {
         registry.RemoveLast(order);
         order.ChangeStatus(OrderStatus.Cancelled);
-        dispatch.MarkPendingCancelled();
+        dispatch.MarkStale();
     }
 
     /// <summary>
@@ -88,8 +103,10 @@ internal sealed class AuditTrail
         Order order = record.Order!;
 
         record.LoadedVehicle?.Unload(order);
+        if (record.LoadedVehicle is { AssignedOrderCount: > 0 } vehicle && record.TripDestinationNodeId >= 0)
+            vehicle.TripDestinationNodeId = record.TripDestinationNodeId;
         order.RestoreStatus(record.PreviousStatus);
-        dispatch.Requeue(order);
+        dispatch.ReturnToQueue(order);
     }
 
     /// <summary>
@@ -105,24 +122,39 @@ internal sealed class AuditTrail
 
         if (record.PreviousStatus == OrderStatus.Pending)
         {
-            dispatch.RestoreCancelledPending(order);
+            dispatch.ReturnToQueue(order);
         }
         else if (record.LoadedVehicle is null || !record.LoadedVehicle.TryLoadOrder(order))
         {
             throw new InvalidOperationException(
                 $"No se pudo recargar el pedido #{order.OrderId}: el estado no coincide con la auditoría.");
         }
+        else
+        {
+            record.LoadedVehicle.TripDestinationNodeId = record.TripDestinationNodeId;
+        }
     }
 
     /// <summary>
-    /// Deshace una salida: los pedidos que salieron vuelven a <c>Assigned</c> y el vehículo
-    /// pierde su ruta activa. Como la pila es LIFO, nada se entregó después de la salida.
+    /// Deshace una salida: los pedidos que salieron vuelven a <c>Assigned</c>, los que la salida devolvió a la
+    /// cola se cargan otra vez y el vehículo queda disponible donde estaba.
     /// </summary>
-    private static void RevertDeparture(AuditRecord record)
+    private static void RevertDeparture(AuditRecord record, DispatchCoordinator dispatch)
     {
+        Vehicle vehicle = record.LoadedVehicle!;
         for (int i = 0; i < record.Orders.Length; i++)
             record.Orders[i].RestoreStatus(OrderStatus.Assigned);
-        record.LoadedVehicle!.ActiveRoute = null;
+
+        for (int i = 0; i < record.ReturnedOrders.Length; i++)
+        {
+            Order order = record.ReturnedOrders[i];
+            if (!vehicle.TryLoadOrder(order))
+                throw new InvalidOperationException(
+                    $"No se pudo recargar el pedido #{order.OrderId}: el estado no coincide con la auditoría.");
+            order.RestoreStatus(OrderStatus.Assigned);
+            if (order.IsQueued) dispatch.MarkStale();
+        }
+        vehicle.CancelDeparture(record.TripDestinationNodeId);
     }
 
     /// <summary>
@@ -141,6 +173,6 @@ internal sealed class AuditTrail
 
         order.RestoreStatus(record.PreviousStatus);
         if (record.ClearedRoute is not null)
-            vehicle.ActiveRoute = record.ClearedRoute;
+            vehicle.RestoreRoute(record.ClearedRoute);
     }
 }

@@ -47,23 +47,23 @@ public sealed class Fleet
         return null;
     }
 
-    /// <summary>Indica si algún vehículo en el depósito tiene todavía cupo de pedidos. O(v).</summary>
-    public bool HasFreeSlot()
-    {
-        for (int i = 0; i < Count; i++)
-            if (_vehicles[i].ActiveRoute is null && _vehicles[i].AssignedOrderCount < _vehicles[i].MaxOrderCount)
-                return true;
-        return false;
-    }
-
-    /// <summary>Indica si todos los vehículos tienen una ruta activa (ninguno está en el depósito). O(v).</summary>
+    /// <summary>Indica si todos los vehículos están en ruta. O(v).</summary>
     public bool AllOnRoute()
     {
         if (Count == 0) return false;
         for (int i = 0; i < Count; i++)
-            if (_vehicles[i].ActiveRoute is null)
+            if (_vehicles[i].Status != VehicleStatus.EnRuta)
                 return false;
         return true;
+    }
+
+    /// <summary>Vehículos disponibles en el nodo indicado. O(v).</summary>
+    public int CountAvailableAt(int nodeId)
+    {
+        int total = 0;
+        for (int i = 0; i < Count; i++)
+            if (_vehicles[i].Status == VehicleStatus.Disponible && _vehicles[i].CurrentNodeId == nodeId) total++;
+        return total;
     }
 
     /// <summary>

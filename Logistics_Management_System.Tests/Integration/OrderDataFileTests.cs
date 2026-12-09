@@ -21,7 +21,7 @@ public sealed class OrderDataFileTests : IDisposable
     [Fact]
     public void ArchivoDeEjemplo_ImportaTreintaRenglones_28ValidosY2Omitidos()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
 
         OrderDataFile.ImportResult result = OrderDataFile.Import(service, OrderDataFile.SampleFilePath);
 
@@ -36,7 +36,7 @@ public sealed class OrderDataFileTests : IDisposable
     [Fact]
     public void ArchivoDeEjemplo_LasGuiasConsecutivasQuedanEnUnAvlBalanceado()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
 
         OrderDataFile.Import(service, OrderDataFile.SampleFilePath);
 
@@ -47,7 +47,7 @@ public sealed class OrderDataFileTests : IDisposable
     [Fact]
     public void ArchivoDeEjemplo_AlAsignarTodo_UsaVariosVehiculos()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         OrderDataFile.Import(service, OrderDataFile.SampleFilePath);
 
         for (int i = 0; i < 28; i++)
@@ -71,7 +71,7 @@ public sealed class OrderDataFileTests : IDisposable
               {"destinationNode":3,"customer":"Sol","trackingNumber":"A-6","weightKg":4,"priority":"standard"}
             ]
             """);
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
 
         OrderDataFile.ImportResult result = OrderDataFile.Import(service, path);
 
@@ -92,7 +92,7 @@ public sealed class OrderDataFileTests : IDisposable
               {"customer":"Raúl","trackingNumber":"D-4","weightKg":2,"priority":"Express"}
             ]
             """);
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
 
         OrderDataFile.ImportResult result = OrderDataFile.Import(service, path);
 
@@ -109,7 +109,7 @@ public sealed class OrderDataFileTests : IDisposable
     public void Import_ElDestinoDelArchivoDefineElCodigoPostalDelPedido()
     {
         string path = Write("""[{"destinationNode":6,"customer":"Ana","trackingNumber":"CP-1","weightKg":2,"priority":"Standard"}]""");
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
 
         OrderDataFile.Import(service, path);
 
@@ -122,7 +122,7 @@ public sealed class OrderDataFileTests : IDisposable
     [Fact]
     public void ArchivoDeEjemplo_NingunPedidoVaAlNodoInalcanzable()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         OrderDataFile.Import(service, OrderDataFile.SampleFilePath);
 
         var (orders, count) = service.GetAllOrders();
@@ -139,7 +139,7 @@ public sealed class OrderDataFileTests : IDisposable
               {"destinationNode":3,"customer":"Luis","trackingNumber":"X-1","weightKg":3,"priority":"Standard"}
             ]
             """);
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
 
         OrderDataFile.ImportResult result = OrderDataFile.Import(service, path);
 
@@ -151,7 +151,7 @@ public sealed class OrderDataFileTests : IDisposable
     public void Import_ArchivoInexistente_LanzaFileNotFound()
     {
         Assert.Throws<FileNotFoundException>(() =>
-            OrderDataFile.Import(new LogisticsService(), Path.Combine(_folder, "no-existe.json")));
+            OrderDataFile.Import(DispatchHelpers.NewService(), Path.Combine(_folder, "no-existe.json")));
     }
 
     [Theory]
@@ -159,13 +159,13 @@ public sealed class OrderDataFileTests : IDisposable
     [InlineData("{\"customer\":\"Ana\"}")]   // objeto suelto, no arreglo
     public void Import_ContenidoInvalido_LanzaInvalidData(string content)
     {
-        Assert.Throws<InvalidDataException>(() => OrderDataFile.Import(new LogisticsService(), Write(content)));
+        Assert.Throws<InvalidDataException>(() => OrderDataFile.Import(DispatchHelpers.NewService(), Write(content)));
     }
 
     [Fact]
     public void Import_ArregloVacio_NoImportaNada()
     {
-        OrderDataFile.ImportResult result = OrderDataFile.Import(new LogisticsService(), Write("[]"));
+        OrderDataFile.ImportResult result = OrderDataFile.Import(DispatchHelpers.NewService(), Write("[]"));
 
         Assert.Equal(0, result.Imported);
         Assert.Equal(0, result.Skipped);
@@ -174,7 +174,7 @@ public sealed class OrderDataFileTests : IDisposable
     [Fact]
     public void Import_Undo_DeshaceCadaPedidoImportado()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         OrderDataFile.Import(service, OrderDataFile.SampleFilePath);
 
         for (int i = 0; i < 28; i++)
@@ -188,12 +188,12 @@ public sealed class OrderDataFileTests : IDisposable
     [Fact]
     public void ExportarEImportar_ConservaLosDatos()
     {
-        LogisticsService original = new();
+        LogisticsService original = DispatchHelpers.NewService();
         OrderDataFile.Import(original, OrderDataFile.SampleFilePath);
         string path = Path.Combine(_folder, "salida.json");
 
         int written = OrderDataFile.Export(original, path);
-        LogisticsService copy = new();
+        LogisticsService copy = DispatchHelpers.NewService();
         OrderDataFile.ImportResult result = OrderDataFile.Import(copy, path);
 
         Assert.Equal(28, written);
@@ -215,7 +215,7 @@ public sealed class OrderDataFileTests : IDisposable
     {
         string path = Path.Combine(_folder, "vacio.json");
 
-        Assert.Equal(0, OrderDataFile.Export(new LogisticsService(), path));
+        Assert.Equal(0, OrderDataFile.Export(DispatchHelpers.NewService(), path));
         Assert.Equal("[]", File.ReadAllText(path).Trim());
     }
 }

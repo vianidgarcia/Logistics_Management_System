@@ -27,9 +27,10 @@ public class DepartureTests
     [Fact]
     public void Salida_ConPedidosAsignados_PasaAEnRutaYGuardaLaHojaDeRuta()
     {
-        LogisticsService service = new();
-        Order toA = Register(service, "A-1", PuntoA);
+        LogisticsService service = DispatchHelpers.NewService();
+        service.CloseRoad(1, PuntoB);   // el camino a B pasa por A
         Order toB = Register(service, "B-1", PuntoB);
+        Order toA = Register(service, "A-1", PuntoA);
         service.AssignNextOrder();
         Vehicle vehicle = service.AssignNextOrder().Vehicle!;   // best-fit: ambos van al mismo vehículo
 
@@ -37,7 +38,7 @@ public class DepartureTests
 
         Assert.Equal(OrderStatus.InTransit, toA.Status);
         Assert.Equal(OrderStatus.InTransit, toB.Status);
-        Assert.Empty(result.Unreachable);
+        Assert.Empty(result.Returned);
         Assert.Same(result.Route, vehicle.ActiveRoute);
         // Vecino más cercano: A (15 km) y luego B directo desde A (3 — 4 = 8 km, tramo de doble sentido)
         Assert.Equal(new[] { 0, 1, 3, 4 }, result.Route.Nodes);
@@ -51,7 +52,7 @@ public class DepartureTests
     [Fact]
     public void Salida_VariosPedidosAlMismoDestino_SeAgrupanEnUnaParada()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service, "A-1", PuntoA);
         Register(service, "A-2", PuntoA);
         service.AssignNextOrder();
@@ -67,7 +68,7 @@ public class DepartureTests
     [Fact]
     public void Salida_VehiculoSinPedidosAsignados_Lanza()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
 
         Assert.Throws<InvalidOperationException>(() => service.DepartVehicle("VEH-001"));
         Assert.Null(service.Fleet[0].ActiveRoute);
@@ -77,13 +78,13 @@ public class DepartureTests
     [Fact]
     public void Salida_VehiculoInexistente_Lanza()
     {
-        Assert.Throws<KeyNotFoundException>(() => new LogisticsService().DepartVehicle("NO-EXISTE"));
+        Assert.Throws<KeyNotFoundException>(() => DispatchHelpers.NewService().DepartVehicle("NO-EXISTE"));
     }
 
     [Fact]
     public void Salida_VehiculoQueYaVaEnRuta_Lanza()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service, "A-1");
         Vehicle vehicle = service.AssignNextOrder().Vehicle!;
         service.DepartVehicle(vehicle.VehicleId);
@@ -92,11 +93,12 @@ public class DepartureTests
     }
 
     [Fact]
-    public void Salida_PedidoConDestinoInalcanzable_SeQuedaAsignadoYSeReporta()
+    public void Salida_PedidoFueraDelCamino_VuelveALaColaYSeReporta()
     {
-        LogisticsService service = new();
-        Order reachable = Register(service, "A-1", PuntoA);
+        LogisticsService service = DispatchHelpers.NewService();
+        service.CloseRoad(1, PuntoB);   // el camino a B pasa por A
         Order stranded = Register(service, "G-1", PuntoB);
+        Order reachable = Register(service, "A-1", PuntoA);
         service.AssignNextOrder();
         Vehicle vehicle = service.AssignNextOrder().Vehicle!;
         IsolatePuntoB(service);   // el camino al Punto B se corta después de asignar
@@ -104,17 +106,18 @@ public class DepartureTests
         DepartureResult result = service.DepartVehicle(vehicle.VehicleId);
 
         Assert.Equal(OrderStatus.InTransit, reachable.Status);
-        Assert.Equal(OrderStatus.Assigned, stranded.Status);
-        Assert.Single(result.Unreachable);
-        Assert.Same(stranded, result.Unreachable[0]);
-        Assert.Same(vehicle, stranded.AssignedVehicle);          // sigue a bordo
+        Assert.Equal(OrderStatus.Pending, stranded.Status);
+        Assert.Single(result.Returned);
+        Assert.Same(stranded, result.Returned[0]);
+        Assert.Null(stranded.AssignedVehicle);
+        Assert.Equal(1, service.QueuedOrderCount);
         Assert.Equal(new[] { PuntoA }, result.Route.Stops);
     }
 
     [Fact]
     public void Salida_SoloDestinosInalcanzables_LanzaYNoCambiaNada()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order stranded = Register(service, "G-1", PuntoB);
         Vehicle vehicle = service.AssignNextOrder().Vehicle!;
         IsolatePuntoB(service);
@@ -130,9 +133,10 @@ public class DepartureTests
     [Fact]
     public void Undo_Salida_RegresaLosPedidosAAsignadosYBorraLaRuta()
     {
-        LogisticsService service = new();
-        Order a = Register(service, "A-1", PuntoA);
+        LogisticsService service = DispatchHelpers.NewService();
+        service.CloseRoad(1, PuntoB);   // el camino a B pasa por A
         Order b = Register(service, "B-1", PuntoB);
+        Order a = Register(service, "A-1", PuntoA);
         service.AssignNextOrder();
         Vehicle vehicle = service.AssignNextOrder().Vehicle!;
         service.DepartVehicle(vehicle.VehicleId);
@@ -153,7 +157,7 @@ public class DepartureTests
     [Fact]
     public void VehiculoEnRuta_NoRecibeNuevasAsignaciones()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service, "A-1", PuntoA);
         Vehicle first = service.AssignNextOrder().Vehicle!;
         service.DepartVehicle(first.VehicleId);
@@ -168,7 +172,7 @@ public class DepartureTests
     [Fact]
     public void HojaDeRuta_ListaLasParadasYElTotal()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service, "A-1", PuntoA);
         Vehicle vehicle = service.AssignNextOrder().Vehicle!;
         DepartureResult result = service.DepartVehicle(vehicle.VehicleId);

@@ -19,6 +19,7 @@ public static class OrderDataFile
         public string Customer { get; set; } = "";
         public string Address { get; set; } = "";
         public int? DestinationNode { get; set; }
+        public int? OriginNode { get; set; }
         public string TrackingNumber { get; set; } = "";
         public string Description { get; set; } = "";
         public double WeightKg { get; set; }
@@ -77,7 +78,7 @@ public static class OrderDataFile
                 {
                     service.RegisterOrder(r!.Customer.Trim(), r.Address.Trim(), r.DestinationNode!.Value,
                                           r.TrackingNumber.Trim().ToUpperInvariant(), r.Description.Trim(),
-                                          r.WeightKg, ParsePriority(r.Priority));
+                                          r.WeightKg, ParsePriority(r.Priority), r.OriginNode);
                     imported++;
                     continue;
                 }
@@ -117,6 +118,7 @@ public static class OrderDataFile
                 Customer       = order.Customer.FullName,
                 Address        = order.Customer.Address,
                 DestinationNode = order.DestinationNodeId,
+                OriginNode     = order.OriginNodeId,
                 TrackingNumber = package.TrackingNumber,
                 Description    = package.Description,
                 WeightKg       = package.WeightKg,
@@ -142,6 +144,8 @@ public static class OrderDataFile
         if (r.DestinationNode is null)                        return "falta el nodo de destino (destinationNode)";
         if (service.FindDeliveryPoint(r.DestinationNode.Value) is null)
             return $"el destino {r.DestinationNode.Value} no existe o no es un punto de entrega";
+        if (r.OriginNode is { } origin && Array.IndexOf(service.GetDistributionCenters(), origin) < 0)
+            return $"el origen {origin} no es un centro de distribución";
         r.Address     ??= "";
         r.Description ??= "";
         return null;

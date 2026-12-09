@@ -55,7 +55,7 @@ public class StructureSnapshotTests
     [Fact]
     public void ServicioReception_SnapshotOmiteCancelados()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service, "A");
         Register(service, "B");
         service.UndoLastAction();   // cancela B, que sigue en el buffer
@@ -69,7 +69,7 @@ public class StructureSnapshotTests
     [Fact]
     public void Servicio_PendientesPorPrioridad_CuentaBufferYColaSinCancelados()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service, "E1", ShipmentPriority.Express);
         Register(service, "S1");
         service.FlushReceptionBuffer();                    // E1 y S1 pasan al heap
@@ -83,7 +83,7 @@ public class StructureSnapshotTests
     [Fact]
     public void Servicio_AuditSnapshot_CimaPrimero()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service, "A");
         Register(service, "B");
 
@@ -102,7 +102,7 @@ public class StructureSnapshotTests
     [InlineData(8, 4)]
     public void Servicio_AlturaMinimaDelIndice_EsTechoDeLog2(int packages, int expected)
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         for (int i = 0; i < packages; i++)
             Register(service, $"G-{i:D3}");
 

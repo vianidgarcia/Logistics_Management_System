@@ -75,7 +75,7 @@ internal static class UiMetrics
     // Rutas
     public const int RouteDetailWidth = 340;
     public const int RouteHeaderRowHeight = 54;
-    public const int RouteFormHeight = 122;
+    public const int RouteFormHeight = 124;
     public const int RouteViewHeaderHeight = 42;
     public const int MapToggleWidth = 84;
     public const int TraceToggleSlotWidth = 134;
@@ -158,12 +158,35 @@ internal static class UiMetrics
     // Controles dibujados
     public const float NodeRadius = 15f;
     public const int RouteAnimationMs = 15;
-    public const float MapMarginLeft = 70f;
-    public const float MapMarginRight = 96f;
-    public const float MapMarginTop = 30f;
-    public const float MapMarginBottom = 54f;
+    public const float MapMarginLeft = 80;
+    public const float MapMarginRight = 56;
+    public const float MapMarginTop = 22;
+    public const float MapMarginBottom = 88;
     public const int ChartMinWidth = 260;
     public const int ChartMinHeight = 210;
     public const float ChartCaptionMaxHeight = 32f;
     public const int ChartTipMs = 4000;
+
+    // Despacho: viaje y flota
+    public const int OriginCaptionWidth = 50;
+    public const int CenterComboWidth = 124;
+    public const int NextLabelHeight = 20;
+    public const int FleetCardHeight = 168;
+    public const int FleetTitleHeight = 24;
+    public const int FleetCollapsedHeight = 54;
+    public const int FleetRowHeight = 28;
+    public const int FleetActionsWidth = 300;
+    public const int FleetIdColumnWeight = 70;
+    public const int FleetStatusColumnWeight = 80;
+    public const int FleetNodeColumnWeight = 120;
+    public const int FleetLoadColumnWeight = 130;
+    public const int RelocateCaptionWidth = 74;
+    public const int RelocateButtonWidth = 84;
+    public const int RepairButtonWidth = 170;
+
+    // Rutas: aristas
+    public const int NodeComboWidth = 128;
+    public const int WeightBoxWidth = 54;
+    public const int AddRoadButtonWidth = 112;
+    public const int RemoveRoadButtonWidth = 100;
 }

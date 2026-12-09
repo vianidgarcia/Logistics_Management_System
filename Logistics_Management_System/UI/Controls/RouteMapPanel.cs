@@ -15,24 +15,6 @@ internal sealed class RouteMapPanel : Control
 {
     private const float NodeRadius = UiMetrics.NodeRadius;
 
-    // Posiciones normalizadas (0–1) de la red de ejemplo de 11 nodos, por capas de izquierda a derecha:
-    // centros de distribución (x = 0), almacenes (x = 0.42) y puntos de entrega (x = 1) en una columna.
-    // El orden vertical de los puntos de entrega evita que dos vías se crucen.
-    private static readonly PointF[] SampleLayout =
-    {
-        new(0.00f, 0.30f), // 0 Centro Norte
-        new(0.42f, 0.20f), // 1 Almacén Este
-        new(0.00f, 0.74f), // 2 Centro Sur
-        new(1.00f, 0.03f), // 3 Punto A
-        new(1.00f, 0.18f), // 4 Punto B
-        new(0.42f, 0.80f), // 5 Almacén Oeste
-        new(1.00f, 0.48f), // 6 Punto C
-        new(1.00f, 0.33f), // 7 Punto D
-        new(1.00f, 0.63f), // 8 Punto E
-        new(1.00f, 0.78f), // 9 Punto F
-        new(1.00f, 0.95f)  // 10 Punto H (sin tramos)
-    };
-
     private static readonly Color RoadColor   = Theme.Road;
     private static readonly Color ClosedColor = Theme.RoadClosed;
 
@@ -42,6 +24,7 @@ internal sealed class RouteMapPanel : Control
     private readonly System.Windows.Forms.Timer _animation = new() { Interval = UiMetrics.RouteAnimationMs };
     private readonly Bitmap _dotTile;
     private WeightedGraph? _graph;
+    private PointF[] _layout = Array.Empty<PointF>();
     private RoadSegment[] _closed = Array.Empty<RoadSegment>();
     private int[] _path = Array.Empty<int>();
     private int _origin = -1;
@@ -70,8 +53,10 @@ internal sealed class RouteMapPanel : Control
         };
     }
 
-    public void SetGraph(WeightedGraph graph)
+    /// <summary>Red a dibujar y la posición de cada nodo, de 0 a 1 (viene de la configuración).</summary>
+    public void SetGraph(WeightedGraph graph, PointF[] layout)
     {
+        _layout = layout;
         _graph = graph;
         Invalidate();
     }
@@ -161,17 +146,7 @@ internal sealed class RouteMapPanel : Control
 
         for (int i = 0; i < n; i++)
         {
-            if (n == SampleLayout.Length)
-            {
-                pts[i] = new PointF(area.X + SampleLayout[i].X * area.Width,
-                                    area.Y + SampleLayout[i].Y * area.Height);
-            }
-            else
-            {
-                double angle = 2 * Math.PI * i / n - Math.PI / 2;
-                pts[i] = new PointF(area.X + area.Width  / 2 + (float)Math.Cos(angle) * area.Width  / 2,
-                                    area.Y + area.Height / 2 + (float)Math.Sin(angle) * area.Height / 2);
-            }
+            pts[i] = new PointF(area.X + _layout[i].X * area.Width, area.Y + _layout[i].Y * area.Height);
         }
         return pts;
     }
@@ -400,17 +375,14 @@ internal sealed class RouteMapPanel : Control
         g.DrawString(number.ToString(), Theme.SmallBold, ink, r, sf);
     }
 
-    /// <summary>Recuadro del nombre: a la derecha en los puntos de entrega y debajo en los demás nodos.</summary>
+    /// <summary>Recuadro del nombre, debajo del nodo.</summary>
     private RectangleF NameBox(Graphics g, PointF[] pts, int i)
     {
         LogisticsNode node = _graph!.GetNode(i);
         SizeF size = g.MeasureString(node.Name, NameFont);
         float w = size.Width + 6, h = 20;
-        if (node.NodeType == LogisticsNodeType.DeliveryPoint)
-            return new RectangleF(pts[i].X + NodeRadius + 8, pts[i].Y - h / 2f, w, h);
-
         float below = node.NodeType == LogisticsNodeType.Warehouse ? NodeRadius * 1.25f : NodeRadius;
-        return new RectangleF(pts[i].X - w / 2f, pts[i].Y + below + 5, w, h);
+        return new RectangleF(pts[i].X - w / 2f, pts[i].Y + below + 3, w, h);
     }
 
     /// <summary>Nombres con un halo del color del lienzo para que ninguna vía los cruce visualmente.</summary>

@@ -19,7 +19,7 @@ public class OrderLifecycleTests
     [Fact]
     public void FlujoFeliz_RegistrarAsignarSalirEntregar_VerificaEstadosYCargaEnCadaPaso()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
 
         // 1. Registrar
         Order order = Register(service, "G-1", destination: 4, weightKg: 25);
@@ -59,7 +59,7 @@ public class OrderLifecycleTests
     [Fact]
     public void UndoEncadenado_DelFlujoCompleto_EnOrdenInverso_DejaElSistemaVacio()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order order = Register(service, "G-1", destination: 6, weightKg: 10);
         Vehicle vehicle = service.AssignNextOrder().Vehicle!;
         service.DepartVehicle(vehicle.VehicleId);
@@ -94,12 +94,12 @@ public class OrderLifecycleTests
     [Fact]
     public void UndoEncadenado_DeVariosPedidosYCancelaciones_DejaElSistemaVacio()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order a = Register(service, "G-A", 3, ShipmentPriority.Express);
         Order b = Register(service, "G-B", 4);
         Order c = Register(service, "G-C", 6);
-        service.AssignNextOrder();                         // a
-        Vehicle vehicle = service.AssignNextOrder().Vehicle!;   // b
+        Vehicle vehicle = service.AssignNextOrder().Vehicle!;   // a
+        service.AssignNextOrder();                              // b
         service.DepartVehicle(vehicle.VehicleId);
         service.ConfirmDelivery(a.OrderId);
         service.CancelOrder(c.OrderId);
@@ -121,7 +121,7 @@ public class OrderLifecycleTests
     [Fact]
     public void Fifo_EntrePedidosExpress()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order[] orders = new Order[6];
         for (int i = 0; i < orders.Length; i++)
             orders[i] = Register(service, $"E-{i}", priority: ShipmentPriority.Express);
@@ -133,7 +133,7 @@ public class OrderLifecycleTests
     [Fact]
     public void Fifo_EntrePedidosEstandar()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order[] orders = new Order[6];
         for (int i = 0; i < orders.Length; i++)
             orders[i] = Register(service, $"S-{i}");
@@ -145,7 +145,7 @@ public class OrderLifecycleTests
     [Fact]
     public void ExpressSaleAntesQueEstandar_YCadaGrupoEnOrdenDeLlegada()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order s1 = Register(service, "S-1");
         Order e1 = Register(service, "E-1", priority: ShipmentPriority.Express);
         Order s2 = Register(service, "S-2");
@@ -161,8 +161,8 @@ public class OrderLifecycleTests
     [Fact]
     public void Fifo_SeConservaAunConElBufferDeRecepcionLlenoYVariasAsignaciones()
     {
-        LogisticsService service = new();
-        int total = new LogisticsService().DefaultReceptionCapacity + 40;   // fuerza el vaciado del buffer a la cola
+        LogisticsService service = DispatchHelpers.NewService();
+        int total = DispatchHelpers.NewService().DefaultReceptionCapacity + 40;   // fuerza el vaciado del buffer a la cola
         Order[] orders = new Order[total];
         for (int i = 0; i < total; i++)
             orders[i] = Register(service, $"E-{i:D3}", priority: ShipmentPriority.Express);
@@ -185,7 +185,7 @@ public class OrderLifecycleTests
     public void Propiedad_NingunCaminoDejaUnPedidoEnRutaOEntregadoSinVehiculoCoherente(int seed)
     {
         Random random = new(seed);
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         int[] destinations = { 3, 4, 6, 7, 8, 9, 10 };   // incluye el inalcanzable
         int tracking = 0, departures = 0, deliveries = 0, cancellations = 0, undos = 0;
 

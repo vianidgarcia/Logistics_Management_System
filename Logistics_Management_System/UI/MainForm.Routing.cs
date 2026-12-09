@@ -1,4 +1,6 @@
+using System.Globalization;
 using Logistics_Management_System.Algorithms;
+using Logistics_Management_System.Config;
 using Logistics_Management_System.Domain.Entities;
 using Logistics_Management_System.Domain.Enums;
 using Logistics_Management_System.UI.Controls;
@@ -25,6 +27,11 @@ public sealed partial class MainForm
     private ComboBox _cmbActiveRoute = null!;
     private ComboBox _cmbRoad        = null!;
     private Button   _btnCloseRoad   = null!;
+    private Button   _btnRemoveRoad  = null!;
+    private ComboBox _cmbEdgeFrom    = null!;
+    private ComboBox _cmbEdgeTo      = null!;
+    private TextBox  _txtEdgeWeight  = null!;
+    private CheckBox _chkTwoWay      = null!;
     private FlowLayoutPanel _closedList = null!;
     private RoadSegment[] _roadChoices = Array.Empty<RoadSegment>();
     private string[] _activeRouteVehicles = Array.Empty<string>();
@@ -110,7 +117,10 @@ public sealed partial class MainForm
         t.Controls.Add(head, 0, 0);
 
         _map = new RouteMapPanel { Dock = DockStyle.Fill, AccessibleName = "Mapa de la red logística" };
-        _map.SetGraph(_service.LogisticsGraph);
+        NodeConfig[] nodes = _config.Network.Nodes;
+        PointF[] layout = new PointF[nodes.Length];
+        for (int i = 0; i < nodes.Length; i++) layout[i] = new PointF((float)nodes[i].X, (float)nodes[i].Y);
+        _map.SetGraph(_service.LogisticsGraph, layout);
         _traceView = BuildTraceView();
 
         Panel host = new() { Dock = DockStyle.Fill };
@@ -317,12 +327,13 @@ public sealed partial class MainForm
     {
         Card card = new() { Dock = DockStyle.Fill, Padding = new Padding(14, 8, 14, 8), Margin = Padding.Empty };
 
-        TableLayoutPanel t = new() { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = Padding.Empty };
+        TableLayoutPanel t = new() { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Margin = Padding.Empty };
         t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        t.RowStyles.Add(new RowStyle(SizeType.Absolute, UiMetrics.RoadPickerHeight));
         t.RowStyles.Add(new RowStyle(SizeType.Absolute, UiMetrics.RoadPickerHeight));
         t.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        TableLayoutPanel pick = new() { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Margin = Padding.Empty };
+        TableLayoutPanel pick = new() { Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1, Margin = Padding.Empty };
         pick.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, UiMetrics.RoadLabelWidth));
         pick.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         pick.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, UiMetrics.RoadButtonSlotWidth));
@@ -342,6 +353,12 @@ public sealed partial class MainForm
         _btnCloseRoad.Margin = new Padding(0, 4, 0, 0);
         _btnCloseRoad.Click += BtnCloseRoad_Click;
         pick.Controls.Add(_btnCloseRoad, 2, 0);
+
+        pick.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, UiMetrics.RemoveRoadButtonWidth + 8));
+        _btnRemoveRoad = NewButton("Eliminar", ButtonKind.Outline, UiMetrics.RemoveRoadButtonWidth, UiMetrics.CloseRoadButtonHeight);
+        _btnRemoveRoad.Margin = new Padding(8, 4, 0, 0);
+        _btnRemoveRoad.Click += BtnRemoveRoad_Click;
+        pick.Controls.Add(_btnRemoveRoad, 3, 0);
         t.Controls.Add(pick, 0, 0);
 
         _closedList = new FlowLayoutPanel
@@ -349,10 +366,106 @@ public sealed partial class MainForm
             Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = true,
             AutoScroll = true, Margin = Padding.Empty
         };
-        t.Controls.Add(_closedList, 0, 1);
+        t.Controls.Add(BuildNewRoadRow(), 0, 1);
+        t.Controls.Add(_closedList, 0, 2);
         card.Controls.Add(t);
         HookDisabledTips(pick);
         return card;
+    }
+
+    /// <summary>Fila de alta de aristas: dos nodos, peso en km y sentido.</summary>
+    private Control BuildNewRoadRow()
+    {
+        FlowLayoutPanel row = new()
+        {
+            Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Margin = Padding.Empty
+        };
+        row.Controls.Add(new Label
+        {
+            Text = "Nueva", AutoSize = false, Size = new Size(UiMetrics.RoadLabelWidth, UiMetrics.CloseRoadButtonHeight),
+            TextAlign = ContentAlignment.MiddleLeft, ForeColor = Theme.Ink, Font = Theme.SmallBold, Margin = new Padding(0, 4, 0, 0)
+        });
+        ComboBox NodeCombo(string name)
+        {
+            ComboBox combo = NewCombo();
+            combo.Width = UiMetrics.NodeComboWidth;
+            combo.Margin = new Padding(0, 6, 6, 0);
+            combo.AccessibleName = name;
+            for (int i = 0; i < _service.LogisticsGraph.VertexCount; i++) combo.Items.Add(NodeName(i));
+            return combo;
+        }
+        _cmbEdgeFrom = NodeCombo("Nodo de origen de la arista");
+        _cmbEdgeTo = NodeCombo("Nodo de destino de la arista");
+        _cmbEdgeFrom.SelectedIndex = 0;
+        _cmbEdgeTo.SelectedIndex = 1;
+        _txtEdgeWeight = NewTextBox();
+        _txtEdgeWeight.Width = UiMetrics.WeightBoxWidth;
+        _txtEdgeWeight.Margin = new Padding(0, 6, 6, 0);
+        _txtEdgeWeight.PlaceholderText = "km";
+        _txtEdgeWeight.AccessibleName = "Peso en kilómetros";
+        _chkTwoWay = new CheckBox
+        {
+            Text = "Doble sentido", Checked = true, AutoSize = true, Font = Theme.Small, ForeColor = Theme.Ink,
+            Margin = new Padding(0, 8, 8, 0)
+        };
+        Button add = NewButton("Agregar arista", ButtonKind.Outline, UiMetrics.AddRoadButtonWidth, UiMetrics.CloseRoadButtonHeight);
+        add.Margin = new Padding(0, 4, 0, 0);
+        add.Click += BtnAddRoad_Click;
+        _tips.SetToolTip(add, "Con un solo sentido, se circula del primer nodo al segundo.");
+        foreach (Control c in new Control[] { _cmbEdgeFrom, _cmbEdgeTo, _txtEdgeWeight, _chkTwoWay, add })
+            row.Controls.Add(c);
+        return row;
+    }
+
+    private void BtnAddRoad_Click(object? sender, EventArgs e)
+    {
+        if (!double.TryParse(_txtEdgeWeight.Text.Trim().Replace(',', '.'), NumberStyles.Float,
+                             CultureInfo.InvariantCulture, out double weight))
+        {
+            ShowStatus("Escriba el peso en km como un número mayor que cero (ej. 7.5).", Tone.Warn);
+            _txtEdgeWeight.Focus();
+            return;
+        }
+
+        try
+        {
+            _service.AddRoad(_cmbEdgeFrom.SelectedIndex, _cmbEdgeTo.SelectedIndex, weight, _chkTwoWay.Checked);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            ShowStatus(ex.Message, Tone.Warn);
+            return;
+        }
+        _txtEdgeWeight.Clear();
+        NetworkChanged($"Arista agregada: {_cmbEdgeFrom.Text} {(_chkTwoWay.Checked ? "—" : "→")} {_cmbEdgeTo.Text} · {weight:0.#} km.");
+    }
+
+    private void BtnRemoveRoad_Click(object? sender, EventArgs e)
+    {
+        if (_cmbRoad.SelectedIndex < 0) return;
+        RoadSegment road = _roadChoices[_cmbRoad.SelectedIndex];
+        string name = DescribeRoad(road);
+        try
+        {
+            _service.RemoveRoad(road.From, road.To);
+        }
+        catch (InvalidOperationException ex)
+        {
+            ShowStatus(ex.Message, Tone.Warn);
+            return;
+        }
+        NetworkChanged($"Arista eliminada: {name}.");
+    }
+
+    /// <summary>Tras cambiar la red: tramos, ruta mostrada, alcanzabilidad y tablas de Despacho.</summary>
+    private void NetworkChanged(string message)
+    {
+        RefreshRoadControls();
+        RecalculateShownRoute();
+        RefreshDeliveryPointItems();
+        RefreshOrdersGrid();
+        UpdateQueueStatus();
+        ShowStatus(message, Tone.Success);
     }
 
     /// <summary>Recarga el combo de tramos abiertos, la lista de tramos cerrados y los tramos punteados del mapa.</summary>
@@ -366,6 +479,9 @@ public sealed partial class MainForm
         SetAvailability(_btnCloseRoad, _roadChoices.Length > 0,
             "Elimina el tramo elegido (en ambos sentidos si es de doble sentido) y recalcula la ruta.",
             "No quedan tramos abiertos para cerrar.");
+        SetAvailability(_btnRemoveRoad, _roadChoices.Length > 0,
+            "Borra definitivamente la arista elegida (no se puede deshacer).",
+            "No quedan tramos abiertos para eliminar. Reabra uno primero.");
 
         RoadSegment[] closed = _service.GetClosedRoads();
         _closedList.SuspendLayout();
@@ -454,9 +570,7 @@ public sealed partial class MainForm
             return;
         }
 
-        RefreshRoadControls();
-        RecalculateShownRoute();
-        ShowStatus($"Tramo cerrado: {DescribeRoad(road)}.", Tone.Success);
+        NetworkChanged($"Tramo cerrado: {DescribeRoad(road)}.");
     }
 
     private void ReopenRoad(RoadSegment road)
@@ -472,9 +586,7 @@ public sealed partial class MainForm
             return;
         }
 
-        RefreshRoadControls();
-        RecalculateShownRoute();
-        ShowStatus($"Tramo reabierto: {DescribeRoad(road)}.", Tone.Success);
+        NetworkChanged($"Tramo reabierto: {DescribeRoad(road)}.");
     }
 
     /// <summary>Si hay una ruta calculada en pantalla, la recalcula con la red actualizada.</summary>

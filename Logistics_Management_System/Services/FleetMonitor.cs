@@ -34,10 +34,11 @@ internal sealed class FleetMonitor
         for (int i = 0; i < result.Length; i++)
         {
             Vehicle v = _fleet[i];
-            bool onRoute = v.ActiveRoute is not null;
+            bool onRoute = v.Status == VehicleStatus.EnRuta;
             result[i] = new VehicleSituation(v.VehicleId, onRoute, v.RemainingWeightKg(),
                                              v.MaxOrderCount - v.AssignedOrderCount, v.AssignedOrderCount,
-                                             onRoute ? v.CountByStatus(OrderStatus.InTransit) : 0);
+                                             onRoute ? v.CountByStatus(OrderStatus.InTransit) : 0,
+                                             v.Status, v.CurrentNodeId);
         }
         return result;
     }
@@ -48,11 +49,11 @@ internal sealed class FleetMonitor
     /// </summary>
     public Vehicle? GetVehicleReadyToDepart()
     {
-        Order[] pending = _dispatch.GetDispatchOrder();
         for (int i = 0; i < _fleet.Count; i++)
         {
             Vehicle v = _fleet[i];
-            if (v.ActiveRoute is not null || v.AssignedOrderCount == 0) continue;
+            if (v.Status != VehicleStatus.Disponible || v.AssignedOrderCount == 0) continue;
+            Order[] pending = _dispatch.GetDispatchOrder(v.CurrentNodeId);
             bool fitsAny = false;
             for (int k = 0; k < pending.Length && !fitsAny; k++)
                 fitsAny = v.CanLoad(pending[k]);

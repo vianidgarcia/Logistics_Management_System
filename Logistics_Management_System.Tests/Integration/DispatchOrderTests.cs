@@ -17,13 +17,13 @@ public class DispatchOrderTests
     [Fact]
     public void PeekNextPending_ColaVacia_DevuelveNull()
     {
-        Assert.Null(new LogisticsService().PeekNextPending());
+        Assert.Null(DispatchHelpers.NewService().PeekNextPending());
     }
 
     [Fact]
     public void PeekNextPending_NoSacaElPedidoDeLaCola()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order first = Register(service, "P-1");
         Register(service, "P-2");
 
@@ -36,7 +36,7 @@ public class DispatchOrderTests
     [Fact]
     public void PeekNextPending_ExpressDelBufferVaAntesQueUnEstandarYaEnElHeap()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order standard = Register(service, "S-1");
         service.FlushReceptionBuffer();                      // S-1 ya está en el heap
         Order express = Register(service, "E-2", ShipmentPriority.Express);   // sigue en el buffer
@@ -49,7 +49,7 @@ public class DispatchOrderTests
     [Fact]
     public void PeekNextPending_DescartaLosCanceladosDelFrente_SinPerderLaCuenta()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order first = Register(service, "C-1");
         Order second = Register(service, "C-2");
         service.FlushReceptionBuffer();
@@ -65,7 +65,7 @@ public class DispatchOrderTests
     [Fact]
     public void PeekNextPending_ConUndoDeCancelacionTrasDescartarlo_ElPedidoRecuperaSuLugar()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order first = Register(service, "U-1");
         Register(service, "U-2");
         service.FlushReceptionBuffer();
@@ -83,7 +83,7 @@ public class DispatchOrderTests
     [Fact]
     public void GetDispatchOrder_ExpressPrimeroYFifoEntreIguales_IncluyendoElBuffer()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order s1 = Register(service, "O-1");
         Order e2 = Register(service, "O-2", ShipmentPriority.Express);
         service.FlushReceptionBuffer();
@@ -98,7 +98,7 @@ public class DispatchOrderTests
     [Fact]
     public void GetDispatchOrder_NoModificaLaColaReal_YCoincideConLasAsignaciones()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         for (int i = 0; i < 12; i++)
             Register(service, $"D-{i:D2}", i % 3 == 0 ? ShipmentPriority.Express : ShipmentPriority.Standard);
         Order[] expected = service.GetDispatchOrder();
@@ -113,7 +113,7 @@ public class DispatchOrderTests
     [Fact]
     public void GetDispatchOrder_NoIncluyeCanceladosNiAsignados()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order a = Register(service, "X-1");
         Order b = Register(service, "X-2");
         Order c = Register(service, "X-3");
@@ -127,7 +127,7 @@ public class DispatchOrderTests
     [Fact]
     public void GetOrdersView_AsignaTurnosAPendientes_YCeroALosDemas()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order a = Register(service, "T-1");
         Order b = Register(service, "T-2", ShipmentPriority.Express);
         Order c = Register(service, "T-3");
@@ -143,7 +143,7 @@ public class DispatchOrderTests
     [Fact]
     public void GetOrdersView_OrdenarPorTurno_PendientesPrimeroYLosDemasAlFinal()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order a = Register(service, "R-1");
         Order b = Register(service, "R-2", ShipmentPriority.Express);
         Order c = Register(service, "R-3");
@@ -164,7 +164,7 @@ public class DispatchOrderTests
     [Fact]
     public void Turno_AlDeshacerUnaAsignacion_ElPedidoRecuperaSuTurno()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order a = Register(service, "V-1");
         Register(service, "V-2");
         service.AssignNextOrder();

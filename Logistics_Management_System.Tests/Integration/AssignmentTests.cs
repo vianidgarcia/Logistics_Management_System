@@ -15,7 +15,7 @@ public class AssignmentTests
     [Fact]
     public void PedidoQueNoCabeEnNingunVehiculo_PermanecePendienteYEnLaCola()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order heavy = Register(service, "PESADO", weightKg: 600);
 
         AssignmentResult result = service.AssignNextOrder();
@@ -31,7 +31,7 @@ public class AssignmentTests
     [Fact]
     public void PrimeroDeLaColaNoCabe_SeAsignaElSiguienteQueSi_YElOtroConservaSuLugar()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order heavyExpress = Register(service, "PESADO", ShipmentPriority.Express, 600);
         Order light1 = Register(service, "LIGERO-1", weightKg: 2);
         Order light2 = Register(service, "LIGERO-2", weightKg: 2);
@@ -55,7 +55,7 @@ public class AssignmentTests
     [Fact]
     public void MejorAjuste_ElPedidoVaAlVehiculoMasAjustadoQueLoAcepta()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service, "MEDIANO", weightKg: 140);   // cabe en los tres; el más ajustado es VEH-003 (150 kg)
         Register(service, "GRANDE", weightKg: 200);    // solo cabe en VEH-001 y VEH-002; gana VEH-002 (300 kg)
         Register(service, "ENORME", weightKg: 400);    // solo cabe en VEH-001
@@ -68,7 +68,7 @@ public class AssignmentTests
     [Fact]
     public void Undo_Asignacion_DejaElPedidoEnSuPosicionOriginalDeLaCola()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order first  = Register(service, "A-1");
         Order second = Register(service, "A-2");
         Order third  = Register(service, "A-3");
@@ -86,7 +86,7 @@ public class AssignmentTests
     [Fact]
     public void ColaFifo_EntrePedidosDeLaMismaPrioridad()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order[] orders = new Order[5];
         for (int i = 0; i < orders.Length; i++)
             orders[i] = Register(service, $"E-{i}", ShipmentPriority.Express);
@@ -98,7 +98,7 @@ public class AssignmentTests
     [Fact]
     public void FlotaSinCupo_LaAsignacionNoVaciaLaCola()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         for (int i = 0; i < 100; i++) Register(service, $"G-{i:D3}");
         for (int i = 0; i < 95; i++) service.AssignNextOrder();
 

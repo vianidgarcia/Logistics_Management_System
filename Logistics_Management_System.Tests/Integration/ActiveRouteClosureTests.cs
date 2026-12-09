@@ -19,7 +19,7 @@ public class ActiveRouteClosureTests
     [Fact]
     public void SinTramosCerrados_LaRutaNoUsaNinguno()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         DeliveryRoute route = DepartTo(service, PuntoA);
 
         Assert.False(service.RouteUsesClosedRoad(route));
@@ -29,7 +29,7 @@ public class ActiveRouteClosureTests
     [Fact]
     public void TramoCerradoDespuesDeLaSalida_SeDetectaYLaRutaNoCambia()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         DeliveryRoute route = DepartTo(service, PuntoA);   // 0 → 1 → 3
         int[] nodesBefore = (int[])route.Nodes.Clone();
 
@@ -45,7 +45,7 @@ public class ActiveRouteClosureTests
     [Fact]
     public void ElSentidoEnQueSeCierraUnTramoDeDobleSentidoNoImporta()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         DeliveryRoute route = DepartTo(service, PuntoA);
 
         service.CloseRoad(1, 0);                            // se indica al revés de como la ruta lo recorre
@@ -56,7 +56,7 @@ public class ActiveRouteClosureTests
     [Fact]
     public void TramoCerradoAjenoALaRuta_NoCuenta()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         DeliveryRoute route = DepartTo(service, PuntoA);
 
         service.CloseRoad(5, 8);                            // la ruta 0 → 1 → 3 no pasa por ahí
@@ -67,7 +67,7 @@ public class ActiveRouteClosureTests
     [Fact]
     public void AlReabrirElTramo_YaNoSeReporta()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         DeliveryRoute route = DepartTo(service, PuntoA);
         service.CloseRoad(1, 3);
         Assert.True(service.RouteUsesClosedRoad(route));
@@ -80,7 +80,7 @@ public class ActiveRouteClosureTests
     [Fact]
     public void CallesDeUnSentido_SoloCuentaElSentidoQueLaRutaRecorre()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         DeliveryRoute route = DepartTo(service, PuntoF);    // 0 → 1 → 5 → 9 por la calle de un sentido 5 → 9
         Assert.Contains(5, route.Nodes);
 
@@ -92,7 +92,7 @@ public class ActiveRouteClosureTests
     [Fact]
     public void VariosTramosCerrados_DevuelveSoloLosQueLaRutaUsa()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         DeliveryRoute route = DepartTo(service, PuntoA);
         service.CloseRoad(0, 1);
         service.CloseRoad(5, 8);
@@ -104,6 +104,6 @@ public class ActiveRouteClosureTests
     [Fact]
     public void RutaNula_Lanza()
     {
-        Assert.Throws<ArgumentNullException>(() => new LogisticsService().GetClosedRoadsOnRoute(null!));
+        Assert.Throws<ArgumentNullException>(() => DispatchHelpers.NewService().GetClosedRoadsOnRoute(null!));
     }
 }

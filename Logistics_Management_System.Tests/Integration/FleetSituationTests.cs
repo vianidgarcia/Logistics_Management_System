@@ -12,7 +12,7 @@ public class FleetSituationTests
     [Fact]
     public void FlotaNueva_TodosEnElDepositoConTodaSuCapacidadLibre()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
 
         VehicleSituation[] fleet = service.GetFleetSituation();
 
@@ -29,7 +29,7 @@ public class FleetSituationTests
     [Fact]
     public void VehiculoCargado_ReduceSuPesoYCupoLibres()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service, "A", 20);
         Vehicle v = service.AssignNextOrder().Vehicle!;
 
@@ -43,7 +43,7 @@ public class FleetSituationTests
     [Fact]
     public void VehiculoEnRuta_ReportaLasEntregasQueLeFaltan_YSeVaBajandoAlEntregar()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Order a = Register(service, "A"), b = Register(service, "B");
         Vehicle v = service.AssignNextOrder().Vehicle!;
         service.AssignNextOrder();
@@ -62,13 +62,13 @@ public class FleetSituationTests
     [Fact]
     public void PesoMinimoPendiente_SinPendientes_EsNull()
     {
-        Assert.Null(new LogisticsService().GetLightestPendingWeightKg());
+        Assert.Null(DispatchHelpers.NewService().GetLightestPendingWeightKg());
     }
 
     [Fact]
     public void PesoMinimoPendiente_DevuelveElMasLigero_IgnorandoCanceladosYAsignados()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service, "PESADO", 600);
         Order light = Register(service, "LIGERO", 3);
         Order cancelled = Register(service, "CANCELADO", 0.5);
@@ -83,7 +83,7 @@ public class FleetSituationTests
     [Fact]
     public void VehiculoListoParaSalida_ConAsignadosYNingunPendienteLeCabe()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service, "A", 10);
         Vehicle v = service.AssignNextOrder().Vehicle!;
         Register(service, "ENORME", 501);   // no cabe en ningún vehículo
@@ -94,7 +94,7 @@ public class FleetSituationTests
     [Fact]
     public void VehiculoListoParaSalida_SiAunLeCabeUnPendiente_EsNull()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service, "A", 10);
         service.AssignNextOrder();
         Register(service, "B", 1);
@@ -105,7 +105,7 @@ public class FleetSituationTests
     [Fact]
     public void VehiculoListoParaSalida_SinAsignadosOEnRuta_EsNull()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service, "ENORME", 501);
         Assert.Null(service.GetVehicleReadyToDepart());   // nadie tiene pedidos asignados
 

@@ -31,11 +31,15 @@ public sealed class Order
     /// </summary>
     public bool IsQueued { get; internal set; }
 
+    /// <summary>Centro de distribución desde el que se despacha el pedido.</summary>
+    public int OriginNodeId { get; }
+
     /// <summary>Nodo del grafo logístico (un punto de entrega) al que va el pedido; -1 si no se indicó.</summary>
     public int DestinationNodeId { get; }
     private const int InitialCapacity = 4; 
-    public Order(int orderId, Customer customer, int destinationNodeId = -1)
+    public Order(int orderId, Customer customer, int destinationNodeId = -1, int originNodeId = 0)
     {
+        OriginNodeId = originNodeId;
         OrderId = orderId;
         DestinationNodeId = destinationNodeId;
         Customer = customer;
@@ -60,8 +64,8 @@ public sealed class Order
 
     /// <summary>
     /// Restaura un estado anterior sin validar la transición. De uso exclusivo del Undo/auditoría,
-    /// que revierte eventos ya ocurridos (por ejemplo, de Assigned a Pending); el resto del código debe usar
-    /// <see cref="ChangeStatus"/>.
+    /// que revierte eventos ya ocurridos (por ejemplo, de Assigned a Pending), y de la salida de un vehículo
+    /// cuando devuelve a la cola lo que quedó fuera del camino; el resto del código usa <see cref="ChangeStatus"/>.
     /// </summary>
     internal void RestoreStatus(OrderStatus previous) => Status = previous;
 

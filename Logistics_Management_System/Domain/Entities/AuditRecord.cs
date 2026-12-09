@@ -19,8 +19,23 @@ public sealed class AuditRecord
     /// <summary>Vehículo en el que se cargó el pedido al despacharlo, o <c>null</c> si no hubo cupo.</summary>
     public Vehicle? LoadedVehicle { get; }
 
-    /// <summary>Pedidos afectados por un evento de vehículo (la salida a ruta); vacío en los demás eventos.</summary>
+    /// <summary>Pedidos afectados por una salida o por un lote; vacío en los demás eventos.</summary>
     public Order[] Orders { get; } = Array.Empty<Order>();
+
+    /// <summary>Eventos que componen un lote; se deshacen juntos. Vacío si no es un lote.</summary>
+    public AuditRecord[] Items { get; } = Array.Empty<AuditRecord>();
+
+    /// <summary>Pedidos que la salida devolvió a la cola.</summary>
+    internal Order[] ReturnedOrders { get; init; } = Array.Empty<Order>();
+
+    /// <summary>Destino de referencia que tenía el viaje antes del evento.</summary>
+    internal int TripDestinationNodeId { get; init; } = -1;
+
+    /// <summary>Nodo donde estaba el vehículo antes de reubicarlo.</summary>
+    internal int PreviousNodeId { get; init; }
+
+    /// <summary>Estado del vehículo antes de entrar o salir de reparación.</summary>
+    internal VehicleStatus PreviousVehicleStatus { get; init; }
 
     /// <summary>
     /// Ruta activa que se borró del vehículo al entregar su último pedido en ruta, o <c>null</c> si no se borró.
@@ -65,6 +80,25 @@ public sealed class AuditRecord
         Orders = orders;
     }
 
+    /// <summary>Evento manual sobre un vehículo (reubicación o reparación).</summary>
+    public AuditRecord(AuditAction action, Vehicle vehicle, string description)
+        : this(action, vehicle, Array.Empty<Order>(), description) { }
+
+    private AuditRecord(AuditRecord[] items, Vehicle? vehicle)
+        : this(0, $"Lote de {items.Length} pedidos")
+    {
+        Action = items[0].Action;
+        PreviousStatus = items[0].PreviousStatus;
+        LoadedVehicle = vehicle;
+        Items = items;
+        Orders = new Order[items.Length];
+        for (int i = 0; i < items.Length; i++) Orders[i] = items[i].Order!;
+    }
+
+    /// <summary>Agrupa eventos del mismo tipo en un solo registro; con uno solo devuelve ese mismo.</summary>
+    internal static AuditRecord Batch(AuditRecord[] items, Vehicle? vehicle = null) =>
+        items.Length == 1 ? items[0] : new AuditRecord(items, vehicle);
+
     /// <summary>
     /// Explica en lenguaje claro qué se revirtió y en qué estado quedó el pedido (en pasado), por ejemplo:
     /// «Se deshizo la asignación del pedido #4 a VEH-003. El pedido volvió a Pendiente y recuperó su turno en la cola.»
@@ -84,6 +118,19 @@ public sealed class AuditRecord
         string vehicle = LoadedVehicle?.VehicleId ?? "el vehículo";
         string order = $"pedido #{OrderId}";
         string back(string state) => future ? $" El pedido volverá a {state}" : $" El pedido volvió a {state}";
+
+        if (Items.Length > 0)
+        {
+            string many = $"{Items.Length} pedidos";
+            return Action switch
+            {
+                AuditAction.OrderAssigned => head($"la asignación de {many} a {vehicle}.") +
+                    (future ? " Volverán a Pendiente y recuperarán su turno." : " Volvieron a Pendiente y recuperaron su turno."),
+                AuditAction.OrderCancelled => head($"la cancelación de {many}.") +
+                    (future ? " Volverán a su estado anterior." : " Volvieron a su estado anterior."),
+                _ => head($"la entrega de {many}.") + (future ? " Volverán a En ruta." : " Volvieron a En ruta.")
+            };
+        }
 
         switch (Action)
         {
@@ -121,12 +168,18 @@ public sealed class AuditRecord
                                    : $" La ruta de {vehicle} volvió a estar activa.";
                 return text;
             }
+            case AuditAction.VehicleRelocated:
+                return head($"la reubicación de {vehicle}.");
+            case AuditAction.VehicleRepairChanged:
+                return head($"el cambio de reparación de {vehicle}.") +
+                       (future ? " Volverá a " : " Volvió a ") + VehicleStatusRules.NameOf(PreviousVehicleStatus) + ".";
             default:
                 return "Este registro es solo informativo: no hay nada que revertir.";
         }
     }
 
-    public override string ToString() => Action == AuditAction.VehicleDeparted
+    public override string ToString() =>
+        Action is AuditAction.VehicleDeparted or AuditAction.VehicleRelocated or AuditAction.VehicleRepairChanged
         ? $"[{Timestamp:HH:mm:ss}] Vehículo {LoadedVehicle?.VehicleId}: {Description}"
         : $"[{Timestamp:HH:mm:ss}] Pedido #{OrderId}: {Description}";
 }

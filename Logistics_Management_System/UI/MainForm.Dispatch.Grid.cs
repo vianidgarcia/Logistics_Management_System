@@ -75,18 +75,19 @@ public sealed partial class MainForm
         return -1;
     }
 
-    /// <summary>Selecciona la fila y la desplaza a la vista si no se ve.</summary>
+    /// <summary>Selecciona solo esa fila.</summary>
     private void SelectRow(int rowIndex)
     {
-        DataGridViewRow row = _dgvOrders.Rows[rowIndex];
         _dgvOrders.ClearSelection();
-        row.Selected = true;
-        _dgvOrders.CurrentCell = row.Cells[1];
-        if (!row.Displayed)
-        {
-            try { _dgvOrders.FirstDisplayedScrollingRowIndex = Math.Max(0, rowIndex - 2); }
-            catch (InvalidOperationException) { /* la tabla aún no se puede desplazar (página oculta) */ }
-        }
+        _dgvOrders.CurrentCell = _dgvOrders.Rows[rowIndex].Cells[1];
+        _dgvOrders.Rows[rowIndex].Selected = true;
+    }
+
+    private void ScrollToRow(int rowIndex)
+    {
+        if (_dgvOrders.Rows[rowIndex].Displayed) return;
+        try { _dgvOrders.FirstDisplayedScrollingRowIndex = Math.Max(0, rowIndex - 2); }
+        catch (InvalidOperationException) { /* la tabla aún no se puede desplazar (página oculta) */ }
     }
 
     /// <summary>Pinta con un color suave las filas de los pedidos afectados por la última acción.</summary>
@@ -107,22 +108,31 @@ public sealed partial class MainForm
         ApplyHighlight();
     }
 
-    private int? SelectedOrderId() => _dgvOrders.CurrentRow?.Cells[0].Value as int?;
+    private int[] SelectedOrderIds()
+    {
+        int[] ids = new int[_dgvOrders.SelectedRows.Count];
+        for (int i = 0; i < ids.Length; i++) ids[i] = (int)_dgvOrders.SelectedRows[i].Cells[0].Value!;
+        return ids;
+    }
 
     private void RefreshOrdersGrid()
     {
         _dgvOrders.SuspendLayout();
         try
         {
-            int? selectedId = _dgvOrders.CurrentRow?.Cells[0].Value as int?;
+            int[] selectedIds = SelectedOrderIds();
             _dgvOrders.Rows.Clear();
             var (orders, count) = _service.GetOrdersView(SelectedStatusFilter(), SelectedPriorityFilter(),
                                                          _sortCriteria, _sortDescending);
 
-            bool[] reachable = _service.GetReachabilityFromDepot();
+            int origin = TripOrigin;
+            bool[] reachable = _service.GetReachability(origin);
+            int shown = 0, total = 0;
             for (int i = 0; i < count; i++)
             {
                 var order = orders[i];
+                if (order.OriginNodeId != origin) continue;
+                shown++;
                 bool hasPackage = order.PackageCount > 0;
                 int rowIndex = _dgvOrders.Rows.Add(
                     order.OrderId,
@@ -140,23 +150,20 @@ public sealed partial class MainForm
                 _dgvOrders.Rows[rowIndex].Tag = $"Registrado: {order.CreatedAt:dd/MM/yyyy HH:mm}";
             }
 
-            // Conserva la fila seleccionada si sigue visible.
-            if (selectedId is not null)
-                foreach (DataGridViewRow row in _dgvOrders.Rows)
-                    if (row.Cells[0].Value is int id && id == selectedId)
-                    {
-                        row.Selected = true;
-                        _dgvOrders.CurrentCell = row.Cells[1];
-                        break;
-                    }
+            // Conserva la selección de las filas que sigan visibles; sin selección previa no se marca ninguna.
+            _dgvOrders.ClearSelection();
+            foreach (DataGridViewRow row in _dgvOrders.Rows)
+                if (row.Cells[0].Value is int id && Array.IndexOf(selectedIds, id) >= 0) row.Selected = true;
 
-            int total = _service.GetAllOrders().Count;
+            var (all, allCount) = _service.GetAllOrders();
+            for (int i = 0; i < allCount; i++)
+                if (all[i].OriginNodeId == origin) total++;
             bool filtered = SelectedStatusFilter() is not null || SelectedPriorityFilter() is not null;
             _lblOrdersEmpty.Text = filtered && total > 0
                 ? "Ningún pedido coincide con los filtros.\r\nElija «Todos» en los estados o quite el filtro de prioridad."
-                : "Aún no hay pedidos.\r\nRegistre el primero con el botón + Nuevo envío.";
-            _lblOrdersEmpty.Visible = count == 0;
-            _lblShowing.Text = total == 0 ? string.Empty : $"Mostrando {count} de {total}";
+                : $"No hay pedidos de {NodeName(origin)}.\r\nRegistre uno con el botón + Nuevo envío.";
+            _lblOrdersEmpty.Visible = shown == 0;
+            _lblShowing.Text = total == 0 ? string.Empty : $"Mostrando {shown} de {total}";
             UpdateSortGlyphs();
             ApplyHighlight();
             UpdateFlowStrip(_service.QueuedOrderCount);
@@ -175,14 +182,8 @@ public sealed partial class MainForm
     private void UpdateQueueStatus()
     {
         int queued = _service.QueuedOrderCount;
-        bool allOnRoute = _service.AllVehiclesOnRoute;
-        SetAvailability(_btnAssign, queued > 0 && !allOnRoute,
-            "Asigna a un vehículo el pedido de mayor prioridad de la cola.",
-            allOnRoute
-                ? $"Todos los vehículos están en ruta. Faltan {Plural(_service.DeliveriesToFreeFirstVehicle, "entrega", "entregas")} " +
-                  "para liberar el primero."
-                : "No hay pedidos en la cola de asignación.");
         RefreshVehicleCombo();
+        RefreshFleetPanel();
 
         AuditRecord? last = _service.PeekLastAction();
         SetAvailability(_btnUndo, last is not null,
@@ -192,7 +193,6 @@ public sealed partial class MainForm
 
         UpdateFlowStrip(queued);
         RefreshActiveRouteCombo();
-        UpdateDepartButton();
         UpdateDeliverButton();
         RefreshSummary();
     }
@@ -200,20 +200,30 @@ public sealed partial class MainForm
     /// <summary>Muestra quién sigue en la cola: «Siguiente: #4 · Express · Punto D · 12 kg», o «Cola vacía».</summary>
     private void UpdateNextLabel()
     {
-        Order? next = _service.PeekNextPending();
+        Order? next = _service.PeekNextPending(TripOrigin);
         if (next is null)
         {
-            _lblNext.Text = "Cola vacía";
+            _lblNext.Text = $"Cola de {NodeName(TripOrigin)} vacía";
             _lblNext.ForeColor = Theme.Muted;
             return;
         }
 
         string destination = _service.FindDeliveryPoint(next.DestinationNodeId)?.Name ?? "—";
-        string text = $"Siguiente: #{next.OrderId} · {Theme.PriorityText(next.Priority)} · {destination} · " +
+        string text = $"Siguiente en {NodeName(TripOrigin)}: #{next.OrderId} · {Theme.PriorityText(next.Priority)} · {destination} · " +
                       $"{next.TotalWeightKg():0.##} kg";
-        bool noRoute = !_service.IsReachableFromDepot(next.DestinationNodeId);
+        bool noRoute = !_service.GetReachability(TripOrigin)[next.DestinationNodeId];
         _lblNext.Text = noRoute ? text + " · sin camino: se omitirá" : text;
         _lblNext.ForeColor = noRoute ? Theme.Warn : Theme.Ink;
+    }
+
+    /// <summary>Pedidos del origen elegido en el estado indicado (o todos). O(n).</summary>
+    private int CountAtOrigin(OrderStatus? status)
+    {
+        var (orders, count) = _service.GetAllOrders();
+        int origin = TripOrigin, total = 0;
+        for (int i = 0; i < count; i++)
+            if (orders[i].OriginNodeId == origin && (status is null || orders[i].Status == status)) total++;
+        return total;
     }
 
     private void UpdateFlowStrip(int queued)
@@ -223,7 +233,7 @@ public sealed partial class MainForm
         {
             OrderStatus? status = i == 0 ? null : FlowStatuses[i - 1];
             string name = status is null ? "Todos" : Theme.StatusText(status.Value);
-            int count = status is null ? _service.GetAllOrders().Count : _service.CountOrders(status.Value);
+            int count = CountAtOrigin(status);
             Button b = _flowButtons[i];
             b.Text = $"{name} ({count})";
             StyleChip(b, active == status, Theme.Chip(status is null ? "En ruta" : name));

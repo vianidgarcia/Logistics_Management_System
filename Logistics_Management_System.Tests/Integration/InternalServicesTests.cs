@@ -107,7 +107,7 @@ public class InternalServicesTests
     [Fact]
     public void RoutePlanner_TiempoEstimado_UsaLaVelocidadMedia()
     {
-        Assert.Equal(60, new LogisticsService().EstimateTravelMinutes(new LogisticsService().AverageSpeedKmh));
+        Assert.Equal(60, DispatchHelpers.NewService().EstimateTravelMinutes(DispatchHelpers.NewService().AverageSpeedKmh));
     }
 
     // ── DispatchCoordinator ──────────────────────────────────────────────────
@@ -144,7 +144,7 @@ public class InternalServicesTests
         dispatch.Receive(order);
 
         order.ChangeStatus(OrderStatus.Cancelled);
-        dispatch.MarkPendingCancelled();
+        dispatch.MarkStale();
 
         Assert.Equal(0, dispatch.QueuedOrderCount);
         Assert.Equal(0, dispatch.FlushReceptionBuffer());
@@ -154,7 +154,7 @@ public class InternalServicesTests
     [Fact]
     public void DispatchCoordinator_SinPedidos_AsignarDevuelveNoPendientes()
     {
-        Assert.Equal(AssignmentOutcome.NoPendingOrders, NewCoordinator().AssignNextOrder().Outcome);
+        Assert.Equal(TripOutcome.NoPendingOrders, NewCoordinator().LoadTrip("V-1").Outcome);
     }
 
     // ── FleetMonitor ─────────────────────────────────────────────────────────

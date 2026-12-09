@@ -12,7 +12,7 @@ public class AllVehiclesOnRouteTests
     /// <summary>Llena la flota con pedidos de 1 kg y da salida a todos los vehículos.</summary>
     private static LogisticsService FleetAllOnRoute()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         for (int i = 0; i < 95; i++) Register(service, $"G-{i:D3}");
         while (service.AssignNextOrder().Success) { }
         for (int i = 0; i < service.Fleet.Count; i++)
@@ -38,7 +38,7 @@ public class AllVehiclesOnRouteTests
     [Fact]
     public void VehiculosEnElDepositoPeroNingunPedidoCabe_DevuelveNothingFits()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service, "ENORME", 501);
 
         AssignmentResult result = service.AssignNextOrder();
@@ -51,7 +51,7 @@ public class AllVehiclesOnRouteTests
     [Fact]
     public void FlotaLlenaPeroEnElDeposito_EsNothingFitsYNoAllVehiclesOnRoute()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         for (int i = 0; i < 95; i++) Register(service, $"G-{i:D3}");
         while (service.AssignNextOrder().Success) { }
         Register(service, "EXTRA");

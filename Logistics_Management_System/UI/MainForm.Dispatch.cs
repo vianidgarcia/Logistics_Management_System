@@ -16,6 +16,10 @@ public sealed partial class MainForm
 
     private ComboBox _cmbDeliveryPoint = null!;
 
+    private ComboBox _cmbOrderOrigin = null!;
+
+    private ComboBox _cmbTripOrigin = null!;
+
     private LogisticsNode[] _deliveryPoints = Array.Empty<LogisticsNode>();
 
     private TextBox  _txtTracking     = null!;
@@ -115,13 +119,15 @@ public sealed partial class MainForm
         _btnNewShipment.Click += (_, _) => SetRegisterFormVisible(_dispatchBody.RowStyles[1].Height == 0);
         _tips.SetToolTip(_btnNewShipment, "Mostrar u ocultar el formulario para registrar un envío.");
 
-        _dispatchBody = NewPageBody(new RowStyle(SizeType.Absolute, 0), new RowStyle(SizeType.Percent, 100));
+        _dispatchBody = NewPageBody(new RowStyle(SizeType.Absolute, 0), new RowStyle(SizeType.Percent, 100),
+                                    new RowStyle(SizeType.Absolute, UiMetrics.FleetCardHeight));
         _dispatchBody.Controls.Add(NewPageHeader("Despacho",
             "Registre envíos y asigne primero los de mayor prioridad a un vehículo.", BuildHeaderActions()), 0, 0);
         _registerCard = BuildRegisterCard();
         _registerCard.Visible = false;
         _dispatchBody.Controls.Add(_registerCard, 0, 1);
         _dispatchBody.Controls.Add(BuildCatalogCard(), 0, 2);
+        _dispatchBody.Controls.Add(BuildDispatchFleetCard(), 0, 3);
         page.Controls.Add(_dispatchBody);
         return page;
     }
@@ -177,6 +183,10 @@ public sealed partial class MainForm
     {
         _registerCard.Visible = visible;
         _dispatchBody.RowStyles[1] = new RowStyle(SizeType.Absolute, visible ? UiMetrics.RegisterCardHeight : 0);
+        // Con el formulario abierto, la flota se reduce a su conteo por centro para no ahogar la tabla
+        _dispatchBody.RowStyles[3] = new RowStyle(SizeType.Absolute,
+            visible ? UiMetrics.FleetCollapsedHeight : UiMetrics.FleetCardHeight);
+        _dgvFleet.Visible = _fleetActions.Visible = !visible;
         _btnNewShipment.Text = visible ? "Ocultar formulario" : "+ Nuevo envío";
         _btnNewShipment.Width = visible ? UiMetrics.HideShipmentButtonWidth : UiMetrics.NewShipmentButtonWidth;
         if (visible)
@@ -190,12 +200,10 @@ public sealed partial class MainForm
     {
         Card card = new() { Dock = DockStyle.Fill };
 
-        // Dos filas compactas de 4 columnas (los mismos anchos en ambas para que queden alineadas).
-        TableLayoutPanel grid = new() { Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 2, Margin = Padding.Empty };
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24));
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24));
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20));
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 32));
+        // Dos filas compactas de 5 columnas (los mismos anchos en ambas para que queden alineadas).
+        TableLayoutPanel grid = new() { Dock = DockStyle.Fill, ColumnCount = 5, RowCount = 2, Margin = Padding.Empty };
+        for (int i = 0; i < grid.ColumnCount; i++)
+            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20));
         grid.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
         grid.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
 
@@ -207,6 +215,10 @@ public sealed partial class MainForm
             _cmbDeliveryPoint.Items.Add(string.Empty);
         RefreshDeliveryPointItems();
         _cmbDeliveryPoint.SelectedIndex = 0;
+        _cmbOrderOrigin = NewCombo();
+        foreach (int center in _service.GetDistributionCenters()) _cmbOrderOrigin.Items.Add(NodeName(center));
+        _cmbOrderOrigin.SelectedIndex = 0;
+        _cmbOrderOrigin.SelectedIndexChanged += (_, _) => RefreshDeliveryPointItems();
         _txtTracking     = NewTextBox();
         _txtTracking.CharacterCasing = CharacterCasing.Upper;
         _txtTracking.Font = Theme.Mono;
@@ -219,8 +231,9 @@ public sealed partial class MainForm
 
         grid.Controls.Add(ValidatedField("Cliente", _txtCustomerName), 0, 0);
         grid.Controls.Add(ValidatedField("N° de guía", _txtTracking), 1, 0);
-        grid.Controls.Add(Field("Destino (punto de entrega)", _cmbDeliveryPoint), 2, 0);
-        grid.Controls.Add(Field("Prioridad", _cmbPriority), 3, 0);
+        grid.Controls.Add(Field("Origen (centro)", _cmbOrderOrigin), 2, 0);
+        grid.Controls.Add(Field("Destino (punto de entrega)", _cmbDeliveryPoint), 3, 0);
+        grid.Controls.Add(Field("Prioridad", _cmbPriority), 4, 0);
 
         grid.Controls.Add(Field("Dirección (opcional)", _txtAddress), 0, 1);
         grid.Controls.Add(Field("Descripción (opcional)", _txtDescription), 1, 1);
@@ -245,6 +258,7 @@ public sealed partial class MainForm
         actions.Controls.Add(_btnClear);
         actions.Controls.Add(_btnHideForm);
         grid.Controls.Add(actions, 3, 1);
+        grid.SetColumnSpan(actions, 2);
 
         foreach (TextBox tb in new[] { _txtCustomerName, _txtTracking, _txtWeight })
             tb.TextChanged += (s, _) => SetFieldError((TextBox)s!, string.Empty);
@@ -308,7 +322,9 @@ public sealed partial class MainForm
     /// </summary>
     private void RefreshDeliveryPointItems()
     {
-        bool[] reachable = _service.GetReachabilityFromDepot();
+        if (_cmbOrderOrigin is null) return;
+        bool[] reachable = _service.GetReachability(
+            _service.GetDistributionCenters()[Math.Max(0, _cmbOrderOrigin.SelectedIndex)]);
         int selected = _cmbDeliveryPoint.SelectedIndex;
         for (int i = 0; i < _deliveryPoints.Length; i++)
         {
@@ -325,19 +341,26 @@ public sealed partial class MainForm
         Card card = new() { Dock = DockStyle.Fill, Margin = Padding.Empty };
 
         // Como máximo tres franjas sobre la tabla: acciones, filtros y (solo si hay un mensaje) resultado.
-        TableLayoutPanel t = new() { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, Margin = Padding.Empty };
+        TableLayoutPanel t = new() { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5, Margin = Padding.Empty };
         t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        for (int i = 0; i < t.RowCount - 1; i++)
+            t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         t.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         t.Controls.Add(BuildActionBar(), 0, 0);
-        t.Controls.Add(BuildFilterStrip(), 0, 1);
-        t.Controls.Add(BuildResultStrip(), 0, 2);
+        _lblNext = new Label
+        {
+            Dock = DockStyle.Top, AutoSize = false, Height = UiMetrics.NextLabelHeight, AutoEllipsis = true,
+            TextAlign = ContentAlignment.MiddleLeft, ForeColor = Theme.Ink, Font = Theme.Small,
+            Margin = new Padding(0, 0, 0, 4), AccessibleName = "Siguiente pedido en la cola del origen"
+        };
+        t.Controls.Add(_lblNext, 0, 1);
+        t.Controls.Add(BuildFilterStrip(), 0, 2);
+        t.Controls.Add(BuildResultStrip(), 0, 3);
 
         _dgvOrders = new DataGridView { Dock = DockStyle.Fill };
         StyleGrid(_dgvOrders);
+        _dgvOrders.MultiSelect = true;
         _dgvOrders.RowTemplate.Height = UiMetrics.OrderRowHeight;
         _dgvOrders.Columns.Add(Column("ColOrderId",  "Pedido", UiMetrics.OrderIdColumnWeight, right: true, sortable: true, minWidth: UiMetrics.OrderIdColumnMinWidth));
         _dgvOrders.Columns.Add(Column("ColTurn",     "Turno", UiMetrics.TurnColumnWeight, right: true, sortable: true, minWidth: UiMetrics.TurnColumnMinWidth));
@@ -362,26 +385,27 @@ public sealed partial class MainForm
         // Clic derecho: selecciona la fila y abre el menú con las mismas reglas de habilitación que los botones
         _menuOrder = new ContextMenuStrip { ShowItemToolTips = true };
         _miDeliver = new ToolStripMenuItem("Confirmar entrega");
-        _miCancel  = new ToolStripMenuItem("Cancelar pedido");
+        _miCancel  = new ToolStripMenuItem("Cancelar");
         _miDeliver.Click += BtnDeliver_Click;
         _miCancel.Click  += BtnCancelOrder_Click;
         _menuOrder.Items.Add(_miDeliver);
         _menuOrder.Items.Add(_miCancel);
         _menuOrder.Opening += (_, e) =>
         {
-            if (SelectedOrderId() is null) { e.Cancel = true; return; }
+            if (SelectedOrderIds().Length == 0) { e.Cancel = true; return; }
             UpdateDeliverButton();
         };
         _dgvOrders.ContextMenuStrip = _menuOrder;
         _dgvOrders.CellMouseDown += (_, e) =>
         {
-            if (e.Button != MouseButtons.Right || e.RowIndex < 0) return;
+            // El clic derecho sobre una fila ya seleccionada conserva la selección múltiple
+            if (e.Button != MouseButtons.Right || e.RowIndex < 0 || _dgvOrders.Rows[e.RowIndex].Selected) return;
             SelectRow(e.RowIndex);
         };
 
         _lblOrdersEmpty = AttachEmptyState(_dgvOrders,
             "Aún no hay pedidos.\r\nRegistre el primero con el botón + Nuevo envío.");
-        t.Controls.Add(_dgvOrders, 0, 3);
+        t.Controls.Add(_dgvOrders, 0, 4);
 
         card.Controls.Add(t);
         return card;
@@ -516,34 +540,29 @@ public sealed partial class MainForm
             bar.Controls.Add(c, bar.ColumnCount - 1, 0);
         }
 
-        _btnAssign = NewButton("Asignar siguiente", ButtonKind.Primary, UiMetrics.AssignButtonWidth, UiMetrics.ActionButtonHeight);
-        _btnAssign.Anchor = AnchorStyles.Left;
-        _btnAssign.Click += BtnAssign_Click;
-        Add(_btnAssign, SizeType.Absolute, UiMetrics.AssignSlotWidth);
-
-        _lblNext = new Label
+        Label BarCaption(string text) => new()
         {
-            Dock = DockStyle.Fill, AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true,
-            ForeColor = Theme.Ink, Font = Theme.Small, Margin = new Padding(6, 0, 6, 0),
-            AccessibleName = "Siguiente pedido en la cola"
-        };
-        Add(_lblNext, SizeType.Percent, 100);
-        Add(NewBarSeparator(), SizeType.AutoSize, 0);
-
-        Add(new Label
-        {
-            Text = "Vehículo", AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft,
+            Text = text, AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft,
             ForeColor = Theme.Ink, Font = Theme.SmallBold, Margin = Padding.Empty
-        }, SizeType.Absolute, UiMetrics.VehicleCaptionWidth);
+        };
+
+        Add(BarCaption("Origen"), SizeType.Absolute, UiMetrics.OriginCaptionWidth);
+        _cmbTripOrigin = NewCombo();
+        foreach (int center in _service.GetDistributionCenters()) _cmbTripOrigin.Items.Add(NodeName(center));
+        _cmbTripOrigin.SelectedIndex = 0;
+        _cmbTripOrigin.AccessibleName = "Origen del viaje";
+        _cmbTripOrigin.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+        _cmbTripOrigin.Margin = new Padding(0, 0, 8, 0);
+        _cmbTripOrigin.SelectedIndexChanged += (_, _) => ChangeTripOrigin();
+        Add(_cmbTripOrigin, SizeType.Absolute, UiMetrics.CenterComboWidth);
+
+        Add(BarCaption("Vehículo"), SizeType.Absolute, UiMetrics.VehicleCaptionWidth);
         _cmbVehicle = NewCombo();
-        for (int i = 0; i < _service.Fleet.Count; i++)
-            _cmbVehicle.Items.Add(_service.Fleet[i].VehicleId);
-        _cmbVehicle.SelectedIndex = 0;
         _cmbVehicle.AccessibleName = "Vehículo";
         _cmbVehicle.Anchor = AnchorStyles.Left | AnchorStyles.Right;
         _cmbVehicle.Margin = new Padding(0, 0, 6, 0);
         _cmbVehicle.DropDownWidth = UiMetrics.VehicleDropDownWidth;
-        _cmbVehicle.SelectedIndexChanged += (_, _) => { if (!_refreshingVehicleCombo) UpdateDepartButton(); };
+        _cmbVehicle.SelectedIndexChanged += (_, _) => { if (!_refreshingVehicleCombo) UpdateTripButtons(); };
         Add(_cmbVehicle, SizeType.Absolute, UiMetrics.VehicleComboWidth);
 
         _lblVehicleLoad = new Label
@@ -552,6 +571,11 @@ public sealed partial class MainForm
             ForeColor = Theme.Muted, Font = Theme.Small, Margin = Padding.Empty
         };
         Add(_lblVehicleLoad, SizeType.Absolute, UiMetrics.VehicleLoadWidth);
+
+        _btnAssign = NewButton("Asignar viaje", ButtonKind.Primary, UiMetrics.AssignButtonWidth, UiMetrics.ActionButtonHeight);
+        _btnAssign.Anchor = AnchorStyles.Left;
+        _btnAssign.Click += BtnAssign_Click;
+        Add(_btnAssign, SizeType.Absolute, UiMetrics.AssignSlotWidth);
 
         _btnDepart = NewButton("Salida", ButtonKind.Outline, UiMetrics.DepartButtonWidth, UiMetrics.ActionButtonHeight);
         _btnDepart.Anchor = AnchorStyles.Left;
@@ -567,7 +591,7 @@ public sealed partial class MainForm
         Add(_btnDeliver, SizeType.Absolute, UiMetrics.DeliverSlotWidth);
         _btnCancelOrder = NewButton("Cancelar", ButtonKind.Outline, UiMetrics.CancelButtonWidth, UiMetrics.ActionButtonHeight);
         _btnCancelOrder.Anchor = AnchorStyles.Left;
-        _btnCancelOrder.AccessibleName = "Cancelar pedido";
+        _btnCancelOrder.AccessibleName = "Cancelar pedidos";
         _btnCancelOrder.Click += BtnCancelOrder_Click;
         Add(_btnCancelOrder, SizeType.Absolute, UiMetrics.CancelSlotWidth);
         Add(NewBarSeparator(), SizeType.AutoSize, 0);
@@ -577,6 +601,7 @@ public sealed partial class MainForm
         _btnUndo.Margin = Padding.Empty;
         _btnUndo.Click += BtnUndo_Click;
         Add(_btnUndo, SizeType.Absolute, UiMetrics.UndoSlotWidth);
+        Add(new Panel { Size = Size.Empty }, SizeType.Percent, 100);   // absorbe el ancho sobrante
 
         HookDisabledTips(bar);
         return bar;

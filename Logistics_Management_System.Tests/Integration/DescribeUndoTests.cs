@@ -17,7 +17,7 @@ public class DescribeUndoTests
     [Fact]
     public void Registro_ExplicaQueLaGuiaQuedoLibre()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service);
 
         Assert.Equal("Se deshizo el registro del pedido #1. La guía GU-2028 quedó libre.", Last(service).DescribeUndo());
@@ -27,7 +27,7 @@ public class DescribeUndoTests
     [Fact]
     public void Asignacion_ExplicaElEstadoYElTurnoRecuperado()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service);
         service.AssignNextOrder();   // el mejor ajuste para 1 kg es VEH-003
 
@@ -39,7 +39,7 @@ public class DescribeUndoTests
     [Fact]
     public void Salida_CuentaLosPedidosQueVuelvenAAsignado()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         for (int i = 1; i <= 3; i++) { Register(service, $"S-{i}"); service.AssignNextOrder(); }
         service.DepartVehicle("VEH-003");
 
@@ -50,7 +50,7 @@ public class DescribeUndoTests
     [Fact]
     public void Salida_ConUnSoloPedido_UsaElSingular()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service);
         service.AssignNextOrder();
         service.DepartVehicle("VEH-003");
@@ -62,7 +62,7 @@ public class DescribeUndoTests
     [Fact]
     public void CancelacionDeUnPendiente_ExplicaQueRecuperaSuTurno()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service);
         service.CancelOrder(1);
 
@@ -74,7 +74,7 @@ public class DescribeUndoTests
     [Fact]
     public void CancelacionDeUnAsignado_ExplicaQueSeRecargaEnSuVehiculo()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service);
         service.AssignNextOrder();
         service.CancelOrder(1);
@@ -87,7 +87,7 @@ public class DescribeUndoTests
     [Fact]
     public void Entrega_DelUltimoPedido_AnuncialaRutaRestaurada()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service);
         service.AssignNextOrder();
         service.DepartVehicle("VEH-003");
@@ -101,7 +101,7 @@ public class DescribeUndoTests
     [Fact]
     public void Entrega_ConOtrosPedidosEnRuta_NoMencionaLaRuta()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service, "E-1");
         Register(service, "E-2");
         service.AssignNextOrder();
@@ -125,7 +125,7 @@ public class DescribeUndoTests
     [Fact]
     public void ElTextoDeDeshacer_NoDependeDelEstadoActualDelPedido()
     {
-        LogisticsService service = new();
+        LogisticsService service = DispatchHelpers.NewService();
         Register(service);
         service.AssignNextOrder();
         AuditRecord record = service.UndoLastAction()!;   // el pedido ya volvió a Pendiente
