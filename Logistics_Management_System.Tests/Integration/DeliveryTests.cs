@@ -156,7 +156,6 @@ public class DeliveryTests
         Order first = Register(service, "G-1");
         Vehicle vehicle = AssignAndDepart(service).AssignedVehicle!;
         service.ConfirmDelivery(first.OrderId);
-        service.RelocateVehicle(vehicle.VehicleId, 0);   // quedó en el punto de entrega
         Register(service, "G-2");
 
         Assert.Same(vehicle, service.AssignNextOrder().Vehicle);
