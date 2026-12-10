@@ -82,7 +82,7 @@ public class FleetTripAndRoadTests
     }
 
     [Fact]
-    public void AlEntregarElUltimo_QuedaDisponibleEnElUltimoNodo_YHayQueReubicarlo()
+    public void AlEntregarElUltimo_RegresaAlOrigen_YPuedeVolverACargarSinReubicar()
     {
         LogisticsService service = new();
         Order order = Register(service, "A");
@@ -95,11 +95,69 @@ public class FleetTripAndRoadTests
         service.ConfirmDelivery(order.OrderId);
 
         Assert.Equal(VehicleStatus.Disponible, vehicle.Status);
-        Assert.Equal(PuntoA, vehicle.CurrentNodeId);
+        Assert.Equal(Norte, vehicle.CurrentNodeId);
         Register(service, "A2");
-        Assert.Equal(TripOutcome.VehicleNotAtCenter, service.LoadTrip("VEH-001").Outcome);
+        Assert.Equal(TripOutcome.Loaded, service.LoadTrip("VEH-001").Outcome);
+    }
+
+    [Theory]
+    [InlineData("VEH-001", Norte, PuntoA)]
+    [InlineData("VEH-002", Sur, PuntoC)]
+    public void TrasLaUltimaEntrega_QuedaDisponibleEnSuCentroDeOrigen(string vehicleId, int origin, int destination)
+    {
+        LogisticsService service = new();
+        Order order = Register(service, "A", destination, origin: origin);
+        service.LoadTrip(vehicleId);
+        service.DepartVehicle(vehicleId);
+        Vehicle vehicle = service.Fleet.FindById(vehicleId)!;
+
+        service.ConfirmDelivery(order.OrderId);
+
+        Assert.Equal(origin, vehicle.CurrentNodeId);
+        Assert.Equal(VehicleStatus.Disponible, vehicle.Status);
+        Assert.Null(vehicle.ActiveRoute);
+    }
+
+    [Theory]
+    [InlineData("VEH-001", Norte, PuntoA)]
+    [InlineData("VEH-002", Sur, PuntoC)]
+    public void DeshacerLaUltimaEntrega_RestauraPosicionYRuta(string vehicleId, int origin, int destination)
+    {
+        LogisticsService service = new();
+        Order order = Register(service, "A", destination, origin: origin);
+        service.LoadTrip(vehicleId);
+        service.DepartVehicle(vehicleId);
+        Vehicle vehicle = service.Fleet.FindById(vehicleId)!;
+        DeliveryRoute route = vehicle.ActiveRoute!;
+        int before = vehicle.CurrentNodeId;
+        service.ConfirmDelivery(order.OrderId);
+
+        service.UndoLastAction();
+
+        Assert.Equal(before, vehicle.CurrentNodeId);
+        Assert.Equal(VehicleStatus.EnRuta, vehicle.Status);
+        Assert.Same(route, vehicle.ActiveRoute);
+        Assert.Equal(OrderStatus.InTransit, order.Status);
+    }
+
+    [Fact]
+    public void TrasElRegreso_ReubicarSigueFuncionandoYSePuedeDeshacer()
+    {
+        LogisticsService service = new();
+        Order order = Register(service, "A");
+        service.LoadTrip("VEH-001");
+        service.DepartVehicle("VEH-001");
+        service.ConfirmDelivery(order.OrderId);
+        Vehicle vehicle = service.Fleet[0];
+
         service.RelocateVehicle("VEH-001", Sur);
         Assert.Equal(Sur, vehicle.CurrentNodeId);
+
+        service.UndoLastAction();   // reubicación
+        Assert.Equal(Norte, vehicle.CurrentNodeId);
+        service.UndoLastAction();   // entrega
+        Assert.Equal(VehicleStatus.EnRuta, vehicle.Status);
+        Assert.NotNull(vehicle.ActiveRoute);
     }
 
     [Fact]

@@ -15,7 +15,7 @@ public sealed class Vehicle
     public int AssignedOrderCount { get; private set; }
 
     /// <summary>
-    /// Hoja de ruta con la que el vehículo salió, o <c>null</c> si está en el depósito.
+    /// Hoja de ruta con la que el vehículo salió, o <c>null</c> si no va en ruta.
     /// Se fija en la salida y se limpia al entregar su último pedido en ruta.
     /// </summary>
     public DeliveryRoute? ActiveRoute { get; internal set; }
@@ -47,11 +47,11 @@ public sealed class Vehicle
         TripDestinationNodeId = -1;
     }
 
-    /// <summary>Termina la ruta: queda disponible en el último nodo visitado. O(1).</summary>
+    /// <summary>Termina la ruta: regresa al nodo de salida y queda disponible. No simula el recorrido de vuelta. O(1).</summary>
     internal void CompleteRoute()
     {
         if (ActiveRoute is null) return;
-        CurrentNodeId = ActiveRoute.Nodes[^1];
+        CurrentNodeId = ActiveRoute.OriginNodeId;
         ActiveRoute = null;
         ChangeStatus(VehicleStatus.Disponible);
     }
@@ -60,7 +60,7 @@ public sealed class Vehicle
     internal void RestoreRoute(DeliveryRoute route)
     {
         ActiveRoute = route;
-        CurrentNodeId = route.Nodes[0];
+        CurrentNodeId = route.OriginNodeId;
         Status = VehicleStatus.EnRuta;
     }
 

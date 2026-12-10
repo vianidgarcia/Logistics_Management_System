@@ -362,3 +362,4 @@ MigrationBackup/
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
 Logistics_Management_System/Domain/Enums/desktop.ini
+/Logistics_Management_System/Algorithms/desktop.ini

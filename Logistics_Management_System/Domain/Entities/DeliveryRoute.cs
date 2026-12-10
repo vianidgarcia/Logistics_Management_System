@@ -10,6 +10,9 @@ public sealed class DeliveryRoute
     /// <summary>Nodos recorridos en orden, empezando por el nodo de salida (incluye los intermedios de cada tramo).</summary>
     public int[] Nodes { get; }
 
+    /// <summary>Nodo desde donde salió el vehículo; a él regresa al completar la ruta.</summary>
+    public int OriginNodeId => Nodes[0];
+
     /// <summary>Nodos de entrega en el orden en que se visitan (vecino más cercano).</summary>
     public int[] Stops { get; }
 
