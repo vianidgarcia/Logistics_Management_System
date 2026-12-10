@@ -61,7 +61,7 @@ internal sealed class RoutePlanner
         for (int i = 0; i < network.Roads.Length; i++)
         {
             RoadConfig road = network.Roads[i];
-            graph.AddEdge(road.From, road.To, road.DistanceKm, road.Bidirectional);
+            graph.AddEdge(road.From, road.To, road.DistanceKm);
         }
 
         return graph;
@@ -119,10 +119,10 @@ internal sealed class RoutePlanner
         return Trim(found, count);
     }
 
-    /// <summary>Agrega una arista nueva. No se registra en la auditoría. O(grado + c).</summary>
+    /// <summary>Agrega un tramo nuevo, de doble sentido. No se registra en la auditoría. O(grado + c).</summary>
     /// <exception cref="ArgumentException">Nodo inexistente, autoarista o peso no positivo.</exception>
-    /// <exception cref="InvalidOperationException">Si ya existe una arista en alguno de esos sentidos.</exception>
-    public void AddRoad(int from, int to, double weight, bool bidirectional)
+    /// <exception cref="InvalidOperationException">Si ya existe una arista entre esos nodos.</exception>
+    public void AddRoad(int from, int to, double weight)
     {
         if (from < 0 || from >= _graph.VertexCount || to < 0 || to >= _graph.VertexCount)
             throw new ArgumentException("Elija dos nodos que existan en la red.");
@@ -132,13 +132,13 @@ internal sealed class RoutePlanner
             throw new ArgumentException("El peso debe ser un número mayor que cero.");
 
         string names = $"{_graph.GetNode(from).Name} y {_graph.GetNode(to).Name}";
-        if (FindEdge(from, to) is not null || (bidirectional && FindEdge(to, from) is not null))
+        if (FindEdge(from, to) is not null)
             throw new InvalidOperationException($"Ya existe una arista entre {names}. Elimínela antes de crear otra.");
         for (int i = 0; i < _closedRoadCount; i++)
-            if (_closedRoads[i]!.Connects(from, to) || (bidirectional && _closedRoads[i]!.Connects(to, from)))
+            if (_closedRoads[i]!.Connects(from, to))
                 throw new InvalidOperationException($"Ya existe una arista cerrada entre {names}. Reábrala o elimínela.");
 
-        _graph.AddEdge(from, to, weight, bidirectional);
+        _graph.AddEdge(from, to, weight);
     }
 
     /// <summary>Elimina definitivamente una arista, abierta o cerrada. No se registra en la auditoría.</summary>
@@ -248,8 +248,7 @@ internal sealed class RoutePlanner
     }
 
     /// <summary>
-    /// Reabre un tramo cerrado con su distancia y sentido originales. Si el tramo es bidireccional se reabre en
-    /// ambos sentidos y se puede indicar cualquiera de los extremos primero. Complejidad: O(tramos cerrados + grado).
+    /// Reabre un tramo cerrado con su distancia original, en ambos sentidos; se puede indicar cualquiera de los extremos primero. Complejidad: O(tramos cerrados + grado).
     /// </summary>
     /// <exception cref="InvalidOperationException">Si ese tramo no está cerrado.</exception>
     public void ReopenRoad(int from, int to)
@@ -261,7 +260,7 @@ internal sealed class RoutePlanner
             throw new InvalidOperationException("Ese tramo no está cerrado.");
 
         RoadSegment segment = _closedRoads[index]!;
-        _graph.AddEdge(segment.From, segment.To, segment.Weight, segment.IsBidirectional);
+        _graph.AddEdge(segment.From, segment.To, segment.Weight);
 
         RemoveClosedAt(index);
     }
@@ -300,8 +299,7 @@ internal sealed class RoutePlanner
     public bool RouteUsesClosedRoad(DeliveryRoute route) => GetClosedRoadsOnRoute(route).Length > 0;
 
     /// <summary>
-    /// Tramos abiertos de la red: los bidireccionales aparecen una sola vez (con origen menor que destino)
-    /// y las calles de un sentido, en su sentido. Complejidad: O(V + E).
+    /// Tramos abiertos de la red; cada uno aparece una sola vez (con origen menor que destino). Complejidad: O(V + E).
     /// </summary>
     public RoadSegment[] GetOpenRoads()
     {
@@ -320,8 +318,7 @@ internal sealed class RoutePlanner
     }
 
     /// <summary>
-    /// Explica por qué no hay camino entre dos nodos: nodo aislado de la red, tramos cerrados que lo cortan
-    /// o calles de un solo sentido. Complejidad: O(c + grado).
+    /// Explica por qué no hay camino entre dos nodos: nodo aislado de la red, o tramos cerrados que lo cortan. Complejidad: O(c + grado).
     /// </summary>
     public string ExplainNoRoute(int source, int destination)
     {
@@ -330,7 +327,7 @@ internal sealed class RoutePlanner
 
         if (_closedRoadCount > 0)
             return $"Hay {_closedRoadCount} tramo(s) cerrado(s) que desconectan esos puntos. Reábralos para recuperar el camino.";
-        return "Ningún conjunto de tramos une esos puntos en ese sentido (revise las calles de un solo sentido).";
+        return "Ningún conjunto de tramos une esos puntos.";
     }
 
     /// <summary>Texto si el nodo no tiene tramos abiertos (aislado o con todos sus tramos cerrados); si no, null.</summary>

@@ -252,7 +252,7 @@ public class FleetTripAndRoadTests
     {
         LogisticsService service = new();
 
-        service.AddRoad(PuntoC, PuntoH, 3, bidirectional: true);
+        service.AddRoad(PuntoC, PuntoH, 3);
         Assert.True(service.GetReachability(Norte)[PuntoH]);
         service.RemoveRoad(PuntoH, PuntoC);
 
@@ -267,15 +267,15 @@ public class FleetTripAndRoadTests
     [InlineData(0, 10, -1)]
     [InlineData(0, 10, double.NaN)]
     public void Arista_DatosInvalidos_Lanza(int from, int to, double weight) =>
-        Assert.Throws<ArgumentException>(() => new LogisticsService().AddRoad(from, to, weight, true));
+        Assert.Throws<ArgumentException>(() => new LogisticsService().AddRoad(from, to, weight));
 
     [Fact]
     public void Arista_Duplicada_AbiertaOCerrada_Lanza()
     {
         LogisticsService service = new();
-        Assert.Throws<InvalidOperationException>(() => service.AddRoad(1, 0, 5, true));
+        Assert.Throws<InvalidOperationException>(() => service.AddRoad(1, 0, 5));
         service.CloseRoad(0, 1);
-        Assert.Throws<InvalidOperationException>(() => service.AddRoad(0, 1, 5, true));
+        Assert.Throws<InvalidOperationException>(() => service.AddRoad(0, 1, 5));
         Assert.Throws<InvalidOperationException>(() => service.RemoveRoad(0, PuntoH));
     }
 

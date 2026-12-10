@@ -123,7 +123,7 @@ public sealed class AddVertexTests : IDisposable
 
         for (int i = 0; i < 40; i++)
             service.AddVertex($"Extra {i}", LogisticsNodeType.DeliveryPoint, 0.5, 0.5);
-        service.AddRoad(1, 50, 4, bidirectional: true);
+        service.AddRoad(1, 50, 4);
 
         Assert.Equal(51, service.LogisticsGraph.VertexCount);
         Assert.Equal("Extra 39", service.LogisticsGraph.GetNode(50).Name);
@@ -139,7 +139,7 @@ public sealed class AddVertexTests : IDisposable
         LogisticsService service = DispatchHelpers.NewService();
         service.AddVertex("Punto K", LogisticsNodeType.DeliveryPoint, 0.5, 0.5);
 
-        service.AddRoad(1, 11, 7, bidirectional: true);   // Almacén Este — Punto K
+        service.AddRoad(1, 11, 7);   // Almacén Este — Punto K
 
         var (distance, _) = service.CalculateOptimalRoute(0, 11);
         Assert.Equal(17, distance);
@@ -180,7 +180,7 @@ public sealed class AddVertexTests : IDisposable
     {
         LogisticsService service = DispatchHelpers.NewService();
         service.AddVertex("Punto K", LogisticsNodeType.DeliveryPoint, 0.5, 0.5);
-        service.AddRoad(3, 11, 1, bidirectional: true);
+        service.AddRoad(3, 11, 1);
 
         double[] distances = new DijkstraRouter(service.LogisticsGraph).ComputeShortestPaths(0).Distances;
 
@@ -194,7 +194,7 @@ public sealed class AddVertexTests : IDisposable
     {
         LogisticsService service = DispatchHelpers.NewService();
         service.AddVertex("Punto K", LogisticsNodeType.DeliveryPoint, 0.5, 0.5);
-        service.AddRoad(1, 11, 7, bidirectional: true);
+        service.AddRoad(1, 11, 7);
 
         DijkstraRouter.DijkstraTraceStep[] trace = service.GetDijkstraTrace(0);
 
@@ -209,7 +209,7 @@ public sealed class AddVertexTests : IDisposable
     {
         LogisticsService service = DispatchHelpers.NewService();
         LogisticsNode node = service.AddVertex("Punto K", LogisticsNodeType.DeliveryPoint, 0.5, 0.5, "25800");
-        service.AddRoad(1, node.NodeId, 7, bidirectional: true);
+        service.AddRoad(1, node.NodeId, 7);
 
         Order order = Register(service, node.NodeId, "K-1");
         TripResult trip = service.LoadTrip("VEH-001");
@@ -247,7 +247,7 @@ public sealed class AddVertexTests : IDisposable
     {
         LogisticsService service = DispatchHelpers.NewService();
         LogisticsNode node = service.AddVertex("Punto K", LogisticsNodeType.DeliveryPoint, 0.5, 0.5);
-        service.AddRoad(1, node.NodeId, 7, bidirectional: true);
+        service.AddRoad(1, node.NodeId, 7);
         Order order = Register(service, node.NodeId, "K-1");
         service.LoadTrip("VEH-001");
 
@@ -263,7 +263,7 @@ public sealed class AddVertexTests : IDisposable
     {
         LogisticsService service = DispatchHelpers.NewService();
         LogisticsNode center = service.AddVertex("Centro Este", LogisticsNodeType.DistributionCenter, 0.9, 0.1);
-        service.AddRoad(1, center.NodeId, 6, bidirectional: true);
+        service.AddRoad(1, center.NodeId, 6);
 
         Order order = Register(service, 3, "E-1", origin: center.NodeId);
 
@@ -290,7 +290,7 @@ public sealed class AddVertexTests : IDisposable
     {
         LogisticsService service = DispatchHelpers.NewService();
         LogisticsNode center = service.AddVertex("Centro Este", LogisticsNodeType.DistributionCenter, 0.9, 0.1);
-        service.AddRoad(1, center.NodeId, 6, bidirectional: true);
+        service.AddRoad(1, center.NodeId, 6);
 
         service.RelocateVehicle("VEH-001", center.NodeId);
         Order order = Register(service, 3, "E-1", origin: center.NodeId);

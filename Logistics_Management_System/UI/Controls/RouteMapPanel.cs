@@ -563,7 +563,7 @@ internal sealed class RouteMapPanel : Control
             x += 22 + g.MeasureString(label, Theme.Small).Width + 22;
         }
 
-        const string note = "Línea: doble sentido  ·  Flecha: un sentido  ·  Punteada: tramo cerrado";
+        const string note = "Línea: tramo de doble sentido  ·  Punteada: tramo cerrado";
         using SolidBrush noteBrush = new(Theme.Muted);
         g.DrawString(note, Theme.Small, noteBrush, 20, Height - 22f);
     }

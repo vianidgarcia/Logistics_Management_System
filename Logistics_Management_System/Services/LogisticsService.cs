@@ -479,9 +479,8 @@ public sealed class LogisticsService
         return added;
     }
 
-    /// <summary>Agrega una arista a la red. Ver <see cref="RoutePlanner.AddRoad"/>.</summary>
-    public void AddRoad(int from, int to, double weight, bool bidirectional) =>
-        _planner.AddRoad(from, to, weight, bidirectional);
+    /// <summary>Agrega un tramo de doble sentido a la red. Ver <see cref="RoutePlanner.AddRoad"/>.</summary>
+    public void AddRoad(int from, int to, double weight) => _planner.AddRoad(from, to, weight);
 
     /// <summary>Elimina una arista de la red. Ver <see cref="RoutePlanner.RemoveRoad"/>.</summary>
     public void RemoveRoad(int from, int to) => _planner.RemoveRoad(from, to);
@@ -583,7 +582,7 @@ public sealed class LogisticsService
     /// <returns><c>true</c> si el tramo estaba abierto y se cerró; <c>false</c> si no existía.</returns>
     public bool CloseRoad(int from, int to) => _planner.CloseRoad(from, to);
 
-    /// <summary>Reabre un tramo cerrado con su distancia y sentido originales. No se registra en auditoría.</summary>
+    /// <summary>Reabre un tramo cerrado con su distancia original. No se registra en auditoría.</summary>
     /// <exception cref="InvalidOperationException">Si ese tramo no está cerrado.</exception>
     public void ReopenRoad(int from, int to) => _planner.ReopenRoad(from, to);
 
