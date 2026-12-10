@@ -78,10 +78,10 @@ public class ActiveRouteClosureTests
     }
 
     [Fact]
-    public void CallesDeUnSentido_SoloCuentaElSentidoQueLaRutaRecorre()
+    public void CerrarUnTramoDeLaRutaActiva_SeDetecta()
     {
         LogisticsService service = DispatchHelpers.NewService();
-        DeliveryRoute route = DepartTo(service, PuntoF);    // 0 → 1 → 5 → 9 por la calle de un sentido 5 → 9
+        DeliveryRoute route = DepartTo(service, PuntoF);    // 0 → 1 → 5 → 9, por el tramo 5 — 9
         Assert.Contains(5, route.Nodes);
 
         service.CloseRoad(5, 9);

@@ -107,14 +107,19 @@ public class LogisticsServiceTests
     }
 
     [Fact]
-    public void RedDeEjemplo_TieneExactamenteUnaCalleDeUnSentido()
+    public void RedDeEjemplo_Tiene32Aristas_YCadaUnaTieneSuInversa()
     {
         LogisticsService service = DispatchHelpers.NewService();
-        int oneWay = 0;
-        foreach (var road in service.GetOpenRoads())
-            if (!road.IsBidirectional) oneWay++;
+        var graph = service.LogisticsGraph;
+        int edges = 0;
+        for (int from = 0; from < graph.VertexCount; from++)
+            for (var edge = graph.GetAdjacencyHead(from); edge is not null; edge = edge.Next)
+            {
+                edges++;
+                Assert.True(graph.HasEdge(edge.Destination, from));
+            }
 
-        Assert.Equal(1, oneWay);
+        Assert.Equal(32, edges);
     }
 
     [Fact]
