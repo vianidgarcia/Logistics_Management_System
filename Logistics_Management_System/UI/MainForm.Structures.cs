@@ -147,7 +147,7 @@ public sealed partial class MainForm
         t.SetColumnSpan(_lstQueue, 2);
 
         return StructureCard("Cola de prioridad",
-            "Montículo binario mínimo: todo envío Express sale antes que uno Estándar. " +
+            "Montículo binario mínimo: todo envío Express sale antes que uno Estándar y, a igual prioridad, la carga especial (★). " +
             $"Insertar y extraer cuestan O(log n). Pedidos en espera y los primeros {UiMetrics.DispatchPreviewCount} en orden de salida:", t);
     }
 
@@ -280,7 +280,8 @@ public sealed partial class MainForm
         {
             Order o = dispatch[i];
             _lstQueue.Items.Add($"{i + 1,2}. #{o.OrderId,-4} {Theme.PriorityText(o.Priority)[..3]} " +
-                                $"{_service.FindDeliveryPoint(o.DestinationNodeId)?.Name ?? "—"} ← {NodeName(o.OriginNodeId).Replace("Centro ", "")}");
+                                $"{_service.FindDeliveryPoint(o.DestinationNodeId)?.Name ?? "—"} ← {NodeName(o.OriginNodeId).Replace("Centro ", "")}" +
+                                (DispatchOrderKey.IsSpecialLoad(o) ? " ★" : string.Empty));
         }
         if (dispatch.Length > 10) _lstQueue.Items.Add($"… y {dispatch.Length - 10} más");
         _lstQueue.EndUpdate();

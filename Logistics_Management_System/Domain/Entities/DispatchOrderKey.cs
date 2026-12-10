@@ -1,11 +1,12 @@
+using Logistics_Management_System.Config;
 using Logistics_Management_System.Domain.Enums;
 using Logistics_Management_System.Domain.Interfaces;
 
 namespace Logistics_Management_System.Domain.Entities;
 
 /// <summary>
-/// Único lugar que define el orden de salida de los pedidos: primero Express y, entre iguales, el menor número
-/// de pedido (FIFO). No depende de los valores numéricos de <see cref="ShipmentPriority"/>.
+/// Único lugar que define el orden de salida de los pedidos: primero Express; a igual prioridad, la carga
+/// especial; y entre iguales, el menor número de pedido (FIFO). No depende de los valores numéricos de <see cref="ShipmentPriority"/>.
 /// </summary>
 public static class DispatchOrderKey
 {
@@ -17,10 +18,18 @@ public static class DispatchOrderKey
         _ => throw new ArgumentOutOfRangeException(nameof(priority))
     };
 
-    /// <summary>Clave del pedido en el montículo de despacho. O(1).</summary>
-    public static double PriorityKeyOf(Order order) => RankOf(order.Priority);
+    /// <summary>
+    /// Indica si el pedido pesa en total <see cref="AppConfig.SpecialLoadMinWeightKg"/> o más. O(p).
+    /// </summary>
+    public static bool IsSpecialLoad(Order order) => order.TotalWeightKg() >= AppConfig.SpecialLoadMinWeightKg;
 
-    /// <summary>Indica si <paramref name="a"/> sale antes que <paramref name="b"/>. O(1).</summary>
+    /// <summary>
+    /// Clave del pedido en el montículo de despacho: 0 Express especial, 1 Express, 2 Estándar especial,
+    /// 3 Estándar. O(p).
+    /// </summary>
+    public static double PriorityKeyOf(Order order) => RankOf(order.Priority) * 2 + (IsSpecialLoad(order) ? 0 : 1);
+
+    /// <summary>Indica si <paramref name="a"/> sale antes que <paramref name="b"/>. O(p).</summary>
     public static bool LeavesBefore(Order a, Order b)
     {
         double keyA = PriorityKeyOf(a), keyB = PriorityKeyOf(b);
