@@ -31,7 +31,6 @@ public sealed partial class MainForm
     private ComboBox _cmbEdgeFrom    = null!;
     private ComboBox _cmbEdgeTo      = null!;
     private TextBox  _txtEdgeWeight  = null!;
-    private CheckBox _chkTwoWay      = null!;
     private FlowLayoutPanel _closedList = null!;
     private RoadSegment[] _roadChoices = Array.Empty<RoadSegment>();
     private string[] _activeRouteVehicles = Array.Empty<string>();
@@ -55,7 +54,7 @@ public sealed partial class MainForm
     private int _shownSource = -1, _shownDestination = -1;
 
     
-
+    
     private Control BuildRoutingPage()
     {
         Panel page = new();
@@ -391,7 +390,7 @@ public sealed partial class MainForm
         return card;
     }
 
-    /// <summary>Fila de alta de aristas: dos nodos, peso en km y sentido.</summary>
+    /// <summary>Fila de alta de aristas: dos nodos y peso en km.</summary>
     private Control BuildNewRoadRow()
     {
         FlowLayoutPanel row = new()
@@ -421,16 +420,11 @@ public sealed partial class MainForm
         _txtEdgeWeight.Margin = new Padding(0, 6, 6, 0);
         _txtEdgeWeight.PlaceholderText = "km";
         _txtEdgeWeight.AccessibleName = "Peso en kilómetros";
-        _chkTwoWay = new CheckBox
-        {
-            Text = "Doble sentido", Checked = true, AutoSize = true, Font = Theme.Small, ForeColor = Theme.Ink,
-            Margin = new Padding(0, 8, 8, 0)
-        };
         Button add = NewButton("Agregar arista", ButtonKind.Outline, UiMetrics.AddRoadButtonWidth, UiMetrics.CloseRoadButtonHeight);
         add.Margin = new Padding(0, 4, 0, 0);
         add.Click += BtnAddRoad_Click;
-        _tips.SetToolTip(add, "Con un solo sentido, se circula del primer nodo al segundo.");
-        foreach (Control c in new Control[] { _cmbEdgeFrom, _cmbEdgeTo, _txtEdgeWeight, _chkTwoWay, add })
+        _tips.SetToolTip(add, "El tramo se podrá recorrer en ambos sentidos.");
+        foreach (Control c in new Control[] { _cmbEdgeFrom, _cmbEdgeTo, _txtEdgeWeight, add })
             row.Controls.Add(c);
         return row;
     }
@@ -590,7 +584,7 @@ public sealed partial class MainForm
 
         try
         {
-            _service.AddRoad(_cmbEdgeFrom.SelectedIndex, _cmbEdgeTo.SelectedIndex, weight, _chkTwoWay.Checked);
+            _service.AddRoad(_cmbEdgeFrom.SelectedIndex, _cmbEdgeTo.SelectedIndex, weight);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
@@ -598,7 +592,7 @@ public sealed partial class MainForm
             return;
         }
         _txtEdgeWeight.Clear();
-        NetworkChanged($"Arista agregada: {_cmbEdgeFrom.Text} {(_chkTwoWay.Checked ? "—" : "→")} {_cmbEdgeTo.Text} · {weight:0.#} km.");
+        NetworkChanged($"Arista agregada: {_cmbEdgeFrom.Text} — {_cmbEdgeTo.Text} · {weight:0.#} km.");
     }
 
     private void BtnRemoveRoad_Click(object? sender, EventArgs e)
@@ -638,7 +632,7 @@ public sealed partial class MainForm
             _cmbRoad.Items.Add(DescribeRoad(road));
         if (_cmbRoad.Items.Count > 0) _cmbRoad.SelectedIndex = 0;
         SetAvailability(_btnCloseRoad, _roadChoices.Length > 0,
-            "Elimina el tramo elegido (en ambos sentidos si es de doble sentido) y recalcula la ruta.",
+            "Elimina el tramo elegido en ambos sentidos y recalcula la ruta.",
             "No quedan tramos abiertos para cerrar.");
         SetAvailability(_btnRemoveRoad, _roadChoices.Length > 0,
             "Borra definitivamente la arista elegida (no se puede deshacer).",

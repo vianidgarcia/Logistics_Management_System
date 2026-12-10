@@ -72,12 +72,12 @@ public sealed class RoutingConfig
 /// </summary>
 public sealed record NodeConfig(string Name, LogisticsNodeType Type, string PostalCode, double X = 0, double Y = 0);
 
-/// <summary>Un tramo de la red, con su distancia en km.</summary>
-public sealed record RoadConfig(int From, int To, double DistanceKm, bool Bidirectional = true);
+/// <summary>Un tramo de la red, de doble sentido, con su distancia en km.</summary>
+public sealed record RoadConfig(int From, int To, double DistanceKm);
 
 /// <summary>
-/// Red de ejemplo: 11 nodos (centros, almacenes y 7 puntos de entrega) y 16 tramos: 15 de doble sentido y una
-/// calle de un solo sentido (Almacén Oeste → Punto F), es decir 31 aristas en las listas de adyacencia.
+/// Red de ejemplo: 11 nodos (centros, almacenes y 7 puntos de entrega) y 16 tramos, todos de doble
+/// sentido, es decir 32 aristas en las listas de adyacencia.
 /// El Punto H (nodo 10) no tiene ningún tramo: sirve para demostrar el caso de grafo no conexo.
 /// </summary>
 public sealed class NetworkConfig
@@ -120,7 +120,7 @@ public sealed class NetworkConfig
         new(5, 7, 10),
         new(5, 6,  8),
         new(5, 8, 11),
-        new(5, 9, 13, Bidirectional: false),
+        new(5, 9, 13),
         new(3, 4,  8),
         new(4, 7,  4),
         new(7, 6,  5),

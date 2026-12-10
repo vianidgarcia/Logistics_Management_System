@@ -59,15 +59,16 @@ public class RoadClosureTests
     }
 
     [Fact]
-    public void CerrarLaCalleDeUnSentido_SoloQuitaEseSentido()
+    public void CerrarElTramoAlmacenOestePuntoF_QuitaAmbosSentidos()
     {
         LogisticsService service = DispatchHelpers.NewService();
         Assert.True(service.LogisticsGraph.HasEdge(5, 9));
-        Assert.False(service.LogisticsGraph.HasEdge(9, 5));
+        Assert.True(service.LogisticsGraph.HasEdge(9, 5));
 
         Assert.True(service.CloseRoad(5, 9));
-        Assert.False(service.CloseRoad(9, 5));   // el sentido contrario nunca existió
+        Assert.False(service.CloseRoad(9, 5));   // ya estaba cerrado
         Assert.False(service.LogisticsGraph.HasEdge(5, 9));
+        Assert.False(service.LogisticsGraph.HasEdge(9, 5));
     }
 
     [Fact]
@@ -97,7 +98,7 @@ public class RoadClosureTests
     }
 
     [Fact]
-    public void ReabrirLaCalleDeUnSentido_ConservaElSentidoUnico()
+    public void ReabrirElTramoAlmacenOestePuntoF_RestauraAmbosSentidos()
     {
         LogisticsService service = DispatchHelpers.NewService();
         service.CloseRoad(5, 9);
@@ -105,7 +106,7 @@ public class RoadClosureTests
         service.ReopenRoad(5, 9);
 
         Assert.True(service.LogisticsGraph.HasEdge(5, 9));
-        Assert.False(service.LogisticsGraph.HasEdge(9, 5));
+        Assert.True(service.LogisticsGraph.HasEdge(9, 5));
     }
 
     [Fact]
@@ -119,7 +120,7 @@ public class RoadClosureTests
 
         Assert.Equal(2, closed.Length);
         Assert.Equal((1, 4, 12.0, true), (closed[0].From, closed[0].To, closed[0].Weight, closed[0].IsBidirectional));
-        Assert.Equal((5, 9, 13.0, false), (closed[1].From, closed[1].To, closed[1].Weight, closed[1].IsBidirectional));
+        Assert.Equal((5, 9, 13.0, true), (closed[1].From, closed[1].To, closed[1].Weight, closed[1].IsBidirectional));
     }
 
     [Fact]
@@ -129,10 +130,8 @@ public class RoadClosureTests
 
         var roads = service.GetOpenRoads();
 
-        Assert.Equal(16, roads.Length);   // 15 de doble sentido + 1 de un sentido
-        int oneWay = 0;
-        foreach (var r in roads) if (!r.IsBidirectional) oneWay++;
-        Assert.Equal(1, oneWay);
+        Assert.Equal(16, roads.Length);
+        foreach (var r in roads) Assert.True(r.IsBidirectional);
 
         service.CloseRoad(1, 4);
         Assert.Equal(15, service.GetOpenRoads().Length);
