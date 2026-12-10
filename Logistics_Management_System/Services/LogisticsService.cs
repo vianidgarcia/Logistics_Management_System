@@ -137,7 +137,7 @@ public sealed class LogisticsService
     /// Confirma la entrega de un pedido que va en ruta: lo marca como <see cref="OrderStatus.Delivered"/>,
     /// lo descarga del vehículo que lo llevaba (liberando su peso y su cupo) y lo apila en auditoría para
     /// poder revertirlo. Cuando el vehículo entrega su último pedido en ruta, su ruta activa se limpia y
-    /// vuelve al depósito.
+    /// regresa al centro del que salió.
     /// </summary>
     /// <param name="orderId">Número del pedido.</param>
     /// <returns>El pedido entregado.</returns>
