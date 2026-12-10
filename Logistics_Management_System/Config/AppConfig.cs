@@ -9,6 +9,9 @@ namespace Logistics_Management_System.Config;
 /// </summary>
 public sealed class AppConfig
 {
+    /// <summary>Peso total, en kg, a partir del cual un pedido es de carga especial.</summary>
+    public const double SpecialLoadMinWeightKg = 30;
+
     /// <summary>Flota de demostración, en orden de alta.</summary>
     public VehicleConfig[] Fleet { get; init; } =
     {

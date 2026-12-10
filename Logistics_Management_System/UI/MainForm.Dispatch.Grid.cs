@@ -141,7 +141,8 @@ public sealed partial class MainForm
                                                 !reachable[order.DestinationNodeId] ? " ⚠" : string.Empty),
                     order.Customer.FullName,
                     hasPackage ? order.Packages[0].TrackingNumber : "—",
-                    hasPackage ? $"{order.Packages[0].WeightKg:F2}" : "—",
+                    hasPackage ? $"{order.Packages[0].WeightKg:F2}" +
+                        (DispatchOrderKey.IsSpecialLoad(order) ? " ★" : string.Empty) : "—",
                     Theme.PriorityText(order.Priority),
                     _service.FindDeliveryPoint(order.DestinationNodeId)?.Name ?? "—",
                     order.AssignedVehicle?.VehicleId ?? "—",
@@ -210,7 +211,8 @@ public sealed partial class MainForm
 
         string destination = _service.FindDeliveryPoint(next.DestinationNodeId)?.Name ?? "—";
         string text = $"Siguiente en {NodeName(TripOrigin)}: #{next.OrderId} · {Theme.PriorityText(next.Priority)} · {destination} · " +
-                      $"{next.TotalWeightKg():0.##} kg";
+                      $"{next.TotalWeightKg():0.##} kg" +
+                      (DispatchOrderKey.IsSpecialLoad(next) ? " · Especial" : string.Empty);
         bool noRoute = !_service.GetReachability(TripOrigin)[next.DestinationNodeId];
         _lblNext.Text = noRoute ? text + " · sin camino: se omitirá" : text;
         _lblNext.ForeColor = noRoute ? Theme.Warn : Theme.Ink;

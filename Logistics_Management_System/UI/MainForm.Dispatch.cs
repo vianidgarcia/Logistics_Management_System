@@ -1,4 +1,5 @@
 ﻿using Logistics_Management_System.Algorithms;
+using Logistics_Management_System.Config;
 using Logistics_Management_System.Domain.Entities;
 using Logistics_Management_System.Domain.Enums;
 using Logistics_Management_System.UI.Controls;
@@ -392,6 +393,8 @@ public sealed partial class MainForm
         _dgvOrders.Columns.Add(Column("ColStatus",   "Estado", UiMetrics.StatusColumnWeight, sortable: true));
         _dgvOrders.Columns["ColTurn"]!.HeaderCell.ToolTipText =
             "Posición del pedido pendiente en el orden de salida de la cola (1 = el siguiente).";
+        _dgvOrders.Columns["ColWeight"]!.HeaderCell.ToolTipText =
+            $"★ = carga especial ({AppConfig.SpecialLoadMinWeightKg:0} kg o más): sale antes que las demás de su prioridad.";
         _highlightTimer.Tick += (_, _) => ClearHighlight();
         _dgvOrders.CellPainting += (_, e) => PaintChip(e, 5, 8);
         _dgvOrders.ColumnHeaderMouseClick += DgvOrders_HeaderClick;
