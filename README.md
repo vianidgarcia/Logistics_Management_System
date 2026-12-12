@@ -207,10 +207,10 @@ El formulario *Nuevo envío* empieza plegado (botón **+ Nuevo envío**) y sigue
 
 ## Flujo de trabajo en Git
 
-- La rama `main` contiene el código entregado. El historial se reconstruyó el 7 y 8 de diciembre de 2026 a partir del repositorio de desarrollo, con cada commit hecho por el integrante responsable de esa parte.
+- La rama `main` contiene el código entregado, con cada commit hecho por el integrante responsable de esa parte.
 - Los mensajes de commit siguen la convención `tipo(alcance): descripción` (`feat`, `fix`, `test`, `docs`, `refactor`).
 
 ## Entregables
 
 - Documento técnico: [`docs/DocumentacionTecnicaLogistica.pdf`](docs/DocumentacionTecnicaLogistica.pdf) (también en `.docx`); diagramas en [`docs/diagramas`](docs/diagramas)
-- Video demostrativo (YouTube): [\[enlace\]](https://youtu.be/GZ2-LwufcrE?si=Pc8LJYPJJXzT1HOw)
+- Video demostrativo (YouTube): [\[enlace\]](https://youtu.be/qTvQ-60CgA8?si=X3kDIjjDovEA3wLI)
